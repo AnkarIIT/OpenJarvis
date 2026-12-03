@@ -1,7 +1,7 @@
 """Full-text / trigram / CJK message search and FTS maintenance for SessionDB.
 
-Plain mixin for ``hermes_state.SessionDB`` (no ``__init__``/state of its own).
-Must never import jarvis_state (cycle); shared constants live in hermes_state_common.
+Plain mixin for ``jarvis_state.SessionDB`` (no ``__init__``/state of its own).
+Must never import jarvis_state (cycle); shared constants live in jarvis_state_common.
 """
 
 import contextlib
@@ -20,7 +20,7 @@ from jarvis_state_common import (
 )
 
 # Pre-split logger identity so log filtering/capture is unchanged.
-logger = logging.getLogger("hermes_state")
+logger = logging.getLogger("jarvis_state")
 
 
 def _search_slow_ms() -> float:
@@ -166,7 +166,7 @@ def _search_filter_clauses(
 
 
 class SessionSearchMixin:
-    """See module docstring — mixin for SessionDB (Search cluster)."""
+    """See module docstring Ã¢â‚¬â€ mixin for SessionDB (Search cluster)."""
 
     _SEARCH_MESSAGE_RESULT_FIELDS = (
         "id", "session_id", "role", "snippet", "timestamp", "tool_name", "source", "model", "session_started", "context"
@@ -187,20 +187,20 @@ class SessionSearchMixin:
 
     def _try_incremental_merge_fts(self) -> None:
         """One bounded FTS5 merge pass that never fails the already-committed write (a caller
-        must never replay an ambiguous, possibly-durable write — even on the bare
+        must never replay an ambiguous, possibly-durable write Ã¢â‚¬â€ even on the bare
         SystemError CPython's sqlite3 layer can raise under cross-thread errmsg scrambling)."""
         if not self._fts_enabled:
             return
         try:
             self._merge_fts_incrementally(max_pages=self._FTS_MERGE_MAX_PAGES_PER_INDEX)
         except Exception as exc:  # noqa: BLE001 - post-commit maintenance
-            # The canonical write is already committed before this cadence runs. No maintenance failure —
+            # The canonical write is already committed before this cadence runs. No maintenance failure Ã¢â‚¬â€
             # including the bare SystemError the CPython sqlite3 layer can raise under cross-thread errmsg
-            # scrambling — may escape and make the caller replay an ambiguous, possibly-durable write
+            # scrambling Ã¢â‚¬â€ may escape and make the caller replay an ambiguous, possibly-durable write
             # (#90734, #85079).
             logger.warning("FTS incremental merge failed after commit: %s", exc)
 
-    # ── Deferred rebuild engine (base + CJK backfills) ─────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ Deferred rebuild engine (base + CJK backfills) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     def fts_rebuild_status(self) -> Optional[Dict[str, Any]]:
         """Deferred-rebuild progress ``{"pending", "total", "indexed", "percent"}`` or None. Reads
@@ -224,7 +224,7 @@ class SessionSearchMixin:
     # Re-index rows in an id window the index is missing. docsize has one row
     # per indexed doc, so the anti-join is exact. Params: (lo, hi).
     # NOTE: with the aligned projection (FTS_STORAGE_VERSION 3) every writer
-    # of the index — this sweep, the chunked backfill, and the sync triggers —
+    # of the index Ã¢â‚¬â€ this sweep, the chunked backfill, and the sync triggers Ã¢â‚¬â€
     # feeds ``messages_fts`` through the ONE stable per-row expression:
     # tool rows are truncated to FTS_TOOL_CONTENT_PREFIX_CHARS, everything
     # else is verbatim, and nothing consults a moving state_meta marker.
@@ -267,14 +267,14 @@ class SessionSearchMixin:
         if self._trigram_available:
             sweeps.append((self._TRIGRAM_BOUNDARY_SWEEP_SQL, False))
         self._rebuild_finish("fts_rebuild", sweeps)
-        logger.info("Deferred FTS rebuild complete — all messages indexed.")
+        logger.info("Deferred FTS rebuild complete Ã¢â‚¬â€ all messages indexed.")
 
     def _fts_cjk_rebuild_finish(self) -> None:
         """Boundary sweep + clear the cjk markers; index becomes servable."""
         sweep = self._BOUNDARY_SWEEP_SQL.format(table="messages_fts_cjk", extra="AND m.role <> 'tool' ")
         self._rebuild_finish("fts_cjk_rebuild", [(sweep, False)])
         self._fts_cjk_available = True
-        logger.info("CJK FTS index backfill complete — serving CJK search.")
+        logger.info("CJK FTS index backfill complete Ã¢â‚¬â€ serving CJK search.")
 
     def _rebuild_finish(self, prefix: str, sweep_sqls: List[Tuple[str, bool]]) -> None:
         """Sweep a generous window around the high-water boundary, then clear the markers.
@@ -340,7 +340,7 @@ class SessionSearchMixin:
             more = self._execute_write(_do)
         except sqlite3.OperationalError as exc:
             logger.debug(fail_msg, exc)
-            return True  # transient (lock contention) — caller retries
+            return True  # transient (lock contention) Ã¢â‚¬â€ caller retries
         if more is False:
             status = self._rebuild_status(prefix)
             if (finish_when_empty and high_water <= 0) or (
@@ -353,13 +353,13 @@ class SessionSearchMixin:
     def _fts_teardown_trash_step(self) -> bool:
         """Tear down one chunk of a demoted v22 FTS shadow table (a PLAIN table now); True while
         work remains. INTEGER single-column-key tables drain with a high-water marker so
-        each chunk's scan is bounded (restarting the scan was O(n²)); compound-key tables
-        keep the chunked ``LIMIT`` delete — they are small by construction.
+        each chunk's scan is bounded (restarting the scan was O(nÃ‚Â²)); compound-key tables
+        keep the chunked ``LIMIT`` delete Ã¢â‚¬â€ they are small by construction.
 
-        Single-column-key trash tables (the common shape — FTS shadow tables carry a rowid/integer PK) are
+        Single-column-key trash tables (the common shape Ã¢â‚¬â€ FTS shadow tables carry a rowid/integer PK) are
         drained with a high-water marker mirroring :meth:`fts_rebuild_step`: each chunk deletes only rows
         after the previously-drained key, so the per-chunk scan is bounded instead of re-scanning from the
-        start of the table every chunk (O(n²) total on large trash tables, #79324).
+        start of the table every chunk (O(nÃ‚Â²) total on large trash tables, #79324).
         """
         with self._read_ctx() as conn:
             trash = [r[0] for r in conn.execute(
@@ -401,7 +401,7 @@ class SessionSearchMixin:
             return _drop(conn) if cur.rowcount == 0 else True  # True: more trash tables / chunks may remain
 
         def _drop(conn, marker_key: Optional[str] = None) -> bool:
-            """Drained — the DROP is cheap now. True: re-check for more trash."""
+            """Drained Ã¢â‚¬â€ the DROP is cheap now. True: re-check for more trash."""
             conn.execute(f"DROP TABLE IF EXISTS {tbl}")
             if marker_key is not None:
                 _delete_meta(conn, marker_key)
@@ -447,7 +447,7 @@ class SessionSearchMixin:
                 return False
             return not conn.execute("SELECT EXISTS(SELECT 1 FROM messages_fts_docsize)").fetchone()[0]
         except sqlite3.OperationalError:
-            return False  # table absent / FTS disabled mid-init — not this failure class
+            return False  # table absent / FTS disabled mid-init Ã¢â‚¬â€ not this failure class
 
     def _reseed_missing_progress(self, conn) -> None:
         """high_water without progress: fts_rebuild_step reads missing progress as "done by
@@ -474,7 +474,7 @@ class SessionSearchMixin:
         """Truncate the v23 external-content tables via FTS5 ``'delete-all'`` (O(1); a plain DELETE is
         O(rows) and corrupts the index when indexed rows diverged from ``messages``)."""
         for tbl in ("messages_fts", "messages_fts_trigram"):
-            with contextlib.suppress(sqlite3.OperationalError):  # table absent — already an empty surface
+            with contextlib.suppress(sqlite3.OperationalError):  # table absent Ã¢â‚¬â€ already an empty surface
                 conn.execute(f"INSERT INTO {tbl}({tbl}) VALUES('delete-all')")
 
     def _seed_fts_rebuild_markers(self, conn, *, force: bool = False) -> int:
@@ -493,7 +493,7 @@ class SessionSearchMixin:
     def _repair_optimize_bookkeeping(self) -> None:
         """Heal interrupted demote/backfill bookkeeping before optimize runs: orphan high_water
         gets progress re-seeded; an empty external index with messages and no markers gets
-        a full backfill claim. Never invents markers on a still-legacy inline DB — optimize
+        a full backfill claim. Never invents markers on a still-legacy inline DB Ã¢â‚¬â€ optimize
         would then skip demote and INSERT against the inline table forever.
 
         Covers two post-#65798 failure classes:
@@ -532,7 +532,7 @@ class SessionSearchMixin:
     def _demote_legacy_fts_to_trash(self) -> int:
         """Demote upgrade-eligible FTS vtables and stage their shadow tables for chunked
         teardown; returns MAX(messages.id) as the rebuild high water. O(1) schema surgery
-        — the heavy delete is deferred. Markers land in the same BEGIN IMMEDIATE, BEFORE
+        Ã¢â‚¬â€ the heavy delete is deferred. Markers land in the same BEGIN IMMEDIATE, BEFORE
         the empty v23 schema is created (``executescript`` implicitly COMMITs), closing
         the crash window where trash + empty v23 tables exist with no backfill claim."""
         def _stage(conn):
@@ -555,8 +555,8 @@ class SessionSearchMixin:
                     # messages_fts_cjk* is an independent v23+ index, not part of the
                     # demoted legacy layout: fts5's xRename renames the entire shadow
                     # family in one step, so sweeping the cjk vtable here aborts the
-                    # loop on the next cjk shadow entry and drags _config — needed by
-                    # the vtable constructor — into the trash family (#103647).
+                    # loop on the next cjk shadow entry and drags _config Ã¢â‚¬â€ needed by
+                    # the vtable constructor Ã¢â‚¬â€ into the trash family (#103647).
                     "AND name NOT LIKE 'messages\\_fts\\_cjk%' ESCAPE '\\'"
                 ).fetchall():
                     conn.execute(f"ALTER TABLE {row[0]} RENAME TO fts_v22_trash_{row[0]}")
@@ -662,7 +662,7 @@ class SessionSearchMixin:
 
         def _drive(phase: str, step) -> None:
             """Run *step* to completion; the inter-chunk sleep is the single place the duty
-            cycle is enforced — back-to-back BEGIN IMMEDIATE chunks starve a live
+            cycle is enforced Ã¢â‚¬â€ back-to-back BEGIN IMMEDIATE chunks starve a live
             gateway/CLI out of its lock retries."""
             while True:
                 _t0 = time.monotonic()
@@ -702,7 +702,7 @@ class SessionSearchMixin:
         logger.info("FTS storage optimization complete (layout v%d).", FTS_STORAGE_VERSION)
         return {"ok": True, "vacuumed": vacuum_ok}
 
-    # ── Read views ─────────────────────────────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ Read views Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     def get_anchored_view(
         self, session_id: str, around_message_id: int, window: int = 5, bookend: int = 3,
@@ -755,7 +755,7 @@ class SessionSearchMixin:
         """The *limit* most-recent real user turns, newest first, as ``{id, timestamp, preview}``
         (80 chars, whitespace collapsed); used by /rewind and ``/undo [N]``. Bookkeeping rows
         (``display_kind`` set) are excluded. Legacy compaction handoffs are role='user' rows
-        with NO display_kind — invisible to SQL — so fetch with headroom and drop them in the
+        with NO display_kind Ã¢â‚¬â€ invisible to SQL Ã¢â‚¬â€ so fetch with headroom and drop them in the
         decode loop; otherwise ``/undo N`` pairs an in-memory count that excludes handoffs
         with a DB pick that includes them."""
         active_clause = "" if include_inactive else " AND active = 1"
@@ -776,7 +776,7 @@ class SessionSearchMixin:
                 break
             decoded = self._decode_content(row["content"])
             if ContextCompressor._is_context_summary_content(decoded):
-                continue  # compaction handoff — never a user-originated turn
+                continue  # compaction handoff Ã¢â‚¬â€ never a user-originated turn
             if isinstance(decoded, str):  # a /skill turn embeds the whole skill body; show what was typed
                 preview = describe_skill_invocation(decoded) or decoded
             else:
@@ -787,7 +787,7 @@ class SessionSearchMixin:
             result.append({"id": row["id"], "timestamp": row["timestamp"], "preview": preview})
         return result
 
-    # ── Query analysis ─────────────────────────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ Query analysis Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     @staticmethod
     def _sanitize_fts5_query(query: str) -> str:
@@ -837,7 +837,7 @@ class SessionSearchMixin:
     @staticmethod
     def _has_lone_cjk_run(query: str) -> bool:
         """True when any maximal CJK run is a single char: the cjk-bigram index stores unigrams
-        only for isolated chars, so such a term can't match inside longer runs — keep LIKE."""
+        only for isolated chars, so such a term can't match inside longer runs Ã¢â‚¬â€ keep LIKE."""
         run = 0
         for ch in query:
             if _is_cjk(ord(ch)):
@@ -872,12 +872,12 @@ class SessionSearchMixin:
 
     @classmethod
     def _has_short_cjk_token(cls, raw_query: str) -> bool:
-        """True when any non-operator CJK token has fewer than 3 CJK chars — the trigram
+        """True when any non-operator CJK token has fewer than 3 CJK chars Ã¢â‚¬â€ the trigram
         tokenizer needs >=3 per token, so such a query must take the LIKE route."""
         return any(cls._count_cjk(t) < 3 for t in _non_operator_tokens(raw_query) if cls._contains_cjk(t))
 
     def _trigram_route_ok(self, raw_query: str) -> bool:
-        """Per-token CJK length gate for the trigram index: ``广西 OR 桂林 OR 漓江`` has 6
+        """Per-token CJK length gate for the trigram index: ``Ã¥Â¹Â¿Ã¨Â¥Â¿ OR Ã¦Â¡â€šÃ¦Å¾â€” OR Ã¦Â¼â€œÃ¦Â±Å¸`` has 6
         CJK chars total but 2 per token, so trigram returns 0."""
         return (self._count_cjk(raw_query) >= 3 and not self._has_short_cjk_token(raw_query)
                 and self._trigram_available)
@@ -899,7 +899,7 @@ class SessionSearchMixin:
         except Exception:
             return "unknown"
 
-    # ── Query builders / runners ───────────────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ Query builders / runners Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     @staticmethod
     def _fts_match_sql(table: str, match_query: str, order_by_sql: str, *, limit: int, offset: int,
@@ -920,7 +920,7 @@ class SessionSearchMixin:
         """Run one MATCH against *table*; ``None`` when the query cannot execute (tokenizer /
         syntax) so the caller falls back. *fail_open* names the index for the
         substring-capable routes: a corruption-class ``DatabaseError`` there detaches the
-        derived indexes (``_enter_fts_fail_open``) and answers from canonical rows — a live
+        derived indexes (``_enter_fts_fail_open``) and answers from canonical rows Ã¢â‚¬â€ a live
         search never runs the unbounded rebuild. Other ``DatabaseError``s propagate."""
         sql, params = self._fts_match_sql(table, match_query, order_by_sql, **kwargs)
         try:
@@ -1033,7 +1033,7 @@ class SessionSearchMixin:
             matches = [{field: match[field] for field in result_fields if field in match} for match in matches]
         return matches
 
-    # ── search_messages ────────────────────────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ search_messages Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     def search_messages(
         self, query: str, source_filter: List[str] = None, exclude_sources: List[str] = None,
@@ -1129,19 +1129,19 @@ class SessionSearchMixin:
             except sqlite3.OperationalError as exc:
                 logger.debug("Unindexed-gap supplement skipped: %s", exc)
 
-        # unicode61 puts no boundary between Latin and adjacent CJK ("修改youer服务端" is
+        # unicode61 puts no boundary between Latin and adjacent CJK ("Ã¤Â¿Â®Ã¦â€Â¹youerÃ¦Å“Ã¥Å Â¡Ã§Â«Â¯" is
         # one token, so MATCH "youer" misses). On a zero-result Latin miss retry the
         # substring-capable indexes: cjk first (exact ranked match), then trigram (>=3-char
         # tokens). Gated on a miss so hits keep their ranking ("cat" may then match
         # "concatenate"). Skipped for role='tool' (both indexes exclude tool rows).
         if not matches and not is_cjk and not (bool(role_filter) and "tool" in role_filter):
             fb_query = _quote_fts_tokens(query.strip('"').strip())
-            # ── CJK-bigram route (messages_fts_cjk, cjk_unicode61) ────── When the bigram index is
+            # Ã¢â€â‚¬Ã¢â€â‚¬ CJK-bigram route (messages_fts_cjk, cjk_unicode61) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ When the bigram index is
             # available it serves EVERY CJK query shape the legacy code split between trigram (>=3
-            # chars/token) and LIKE full scans (1-2 char tokens) — the whole point of the index (PR #65544).
+            # chars/token) and LIKE full scans (1-2 char tokens) Ã¢â‚¬â€ the whole point of the index (PR #65544).
             # Exceptions stay on the legacy routes: - role_filter=['tool'] queries (tool rows aren't in the
             # cjk index, same exclusion as trigram), - queries containing a LONE 1-char CJK run: the index
-            # stores bigrams for runs >=2, so a single-char term can only match isolated chars — LIKE
+            # stores bigrams for runs >=2, so a single-char term can only match isolated chars Ã¢â‚¬â€ LIKE
             # substring semantics are broader.
             if self._fts_cjk_available:
                 matches = self._match_rows("messages_fts_cjk", fb_query, **route) or matches
@@ -1168,9 +1168,9 @@ class SessionSearchMixin:
         """CJK routing: the unicode61 table splits CJK into single characters (false positives,
         missed phrases). cjk-bigram serves every shape except queries wanting rows the
         substring indexes exclude (role='tool', cron/subagent sources) and LONE
-        1-char CJK runs (bigrams only exist for runs >=2 — LIKE is broader); then trigram
+        1-char CJK runs (bigrams only exist for runs >=2 Ã¢â‚¬â€ LIKE is broader); then trigram
         (>=3 CJK chars per token); then a LIKE substring scan with one clause per
-        non-operator token so "广西 OR 桂林 OR 漓江" matches each term."""
+        non-operator token so "Ã¥Â¹Â¿Ã¨Â¥Â¿ OR Ã¦Â¡â€šÃ¦Å¾â€” OR Ã¦Â¼â€œÃ¦Â±Å¸" matches each term."""
         raw_query = query.strip('"').strip()
         match_query = _quote_fts_tokens(raw_query)
         if self._fts_cjk_available and not wants_unindexed_rows and not self._has_lone_cjk_run(raw_query):
@@ -1194,7 +1194,7 @@ class SessionSearchMixin:
                                order_by="ORDER BY m.timestamp DESC", limit_sql="LIMIT ? OFFSET ?")
 
     def _search_unindexed_gap(self, fts_query: str, limit: int, **filters) -> List[Dict[str, Any]]:
-        """LIKE-scan ids in (fts_rebuild_progress, fts_rebuild_high_water] — rows the deferred
+        """LIKE-scan ids in (fts_rebuild_progress, fts_rebuild_high_water] Ã¢â‚¬â€ rows the deferred
         rebuild hasn't indexed yet. The FTS query degrades to AND-joined substring terms
         (quoted phrases kept whole): recall-over-precision mid-rebuild."""
         status = self.fts_rebuild_status()
@@ -1232,11 +1232,11 @@ class SessionSearchMixin:
         ranked = sorted(enumerate(candidates), key=lambda item: (score(item[1]), item[0]))
         return [row for _, row in ranked[:limit]]
 
-    # ── FTS maintenance commands ───────────────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ FTS maintenance commands Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     def _fts_table_exists(self, name: str) -> bool:
         """True if an FTS5 virtual table is queryable ("no such table" and "vtable
-        constructor failed" — missing tokenizer / mid-teardown — both count as not)."""
+        constructor failed" Ã¢â‚¬â€ missing tokenizer / mid-teardown Ã¢â‚¬â€ both count as not)."""
         try:
             self._conn.execute(f"SELECT 1 FROM {name} LIMIT 0")
             return True
@@ -1266,7 +1266,7 @@ class SessionSearchMixin:
         return optimized
 
     def rebuild_fts(self) -> int:
-        """Rebuild FTS5 indexes from ``messages`` (``'rebuild'``) — the recovery for a corrupt index
+        """Rebuild FTS5 indexes from ``messages`` (``'rebuild'``) Ã¢â‚¬â€ the recovery for a corrupt index
         that rejects writes while reads succeed. Two processes rebuilding one state.db
         concurrently corrupted production DBs, so this admits through
         ``fts_rebuild_admission`` and FAILS CLOSED, returning 0 on deferral (callers treat 0
@@ -1274,10 +1274,10 @@ class SessionSearchMixin:
 
         Uses the FTS5 ``'rebuild'`` command, which rewrites the internal b-tree segments from the content
         rows. Unlike ``optimize_fts`` (which merges existing segments), ``rebuild`` discards and recreates
-        the index data entirely — the more destructive of the two, so it is quarantined the same way. See
+        the index data entirely Ã¢â‚¬â€ the more destructive of the two, so it is quarantined the same way. See
         #50502.
-        A full structural rebuild must never run concurrently in two processes sharing one state.db — that
-        interleaving has structurally corrupted the database in production (PR #93200) — so this admits
+        A full structural rebuild must never run concurrently in two processes sharing one state.db Ã¢â‚¬â€ that
+        interleaving has structurally corrupted the database in production (PR #93200) Ã¢â‚¬â€ so this admits
         through the cross-process ``fts_rebuild_admission`` authority and FAILS CLOSED: if another process
         holds the rebuild lock beyond the bounded wait, this call defers (returns 0) rather than racing it.
         Callers already treat 0 as "rebuild made no progress" and fall back to the stale-FTS breadcrumb
