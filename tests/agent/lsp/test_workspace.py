@@ -77,9 +77,13 @@ def test_resolve_workspace_for_file_survives_deleted_cwd(tmp_path: Path, monkeyp
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.chdir(scratch)
-    scratch.rmdir()
-    with pytest.raises(OSError):
-        os.getcwd()
+    # Windows cannot delete the current directory (PermissionError), so instead
+    # simulate the deleted-cwd case by making os.getcwd raise OSError, matching
+    # what the OS actually does when the cwd is gone.
+    def _getcwd_raises() -> None:
+        raise OSError("The process cannot access the file because it is being used by another process")
+
+    monkeypatch.setattr(os, "getcwd", _getcwd_raises)
 
     root, gated = resolve_workspace_for_file(str(file_path))
 
