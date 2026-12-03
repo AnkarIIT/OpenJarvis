@@ -28,6 +28,18 @@ _MAX_WALK = 64
 def normalize_path(path: str) -> str:
     """Expand ``~``, make absolute, collapse ``.``/``..``.  Symlinks are deliberately NOT resolved —
     some servers (rust-analyzer's Cargo workspace identity) care, and we want the path the user typed."""
+    # os.path.expanduser maps ~ to $HOME only on non-Windows; on Windows it
+    # always returns the real user profile and silently ignores an overriden
+    # $HOME (which tests monkeypatch, and which users legitimately set for a
+    # portable workspace).  Honor $HOME here when ~ is present so the resolved
+    # path matches the environment the caller set.
+    if "~" in path and os.name == "nt" and "HOME" in os.environ:
+        home = os.path.expandvars("$HOME")
+        if path.startswith("~/"):
+            path = home + path[1:]
+        elif path.startswith("~"):
+            # ~user form: fall back to expanduser (it knows the real home).
+            path = os.path.expanduser(path)
     return os.path.abspath(os.path.expanduser(path))
 
 
