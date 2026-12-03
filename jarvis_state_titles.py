@@ -10,8 +10,8 @@ from typing import Any, Dict, Optional
 from agent.message_sanitization import _sanitize_surrogates
 from jarvis_state_common import _COMPRESSION_CHILD_SQL, escape_like as _escape_like
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "jarvis_state" logger name.
+logger = logging.getLogger("jarvis_state")
 
 # ASCII controls (keeping \t \n \r for the whitespace collapse), then zero-width,
 # bidi override, object-replacement and interlinear-annotation code points.
@@ -89,7 +89,7 @@ class SessionTitlesMixin:
             if ((current["title"] or "") == self.CANONICAL_BOT_CHAT_TITLE and bool(current["hidden"])
                     and title != self.CANONICAL_BOT_CHAT_TITLE):
                 if is_user:
-                    raise ValueError("This is the bot's canonical Bot Chat — its name is its "
+                    raise ValueError("This is the bot's canonical Bot Chat Ã¢â‚¬â€ its name is its "
                                      "identity, and renaming it would orphan the conversation. "
                                      "To start fresh, create a new bot instead.")
                 return 0
