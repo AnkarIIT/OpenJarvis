@@ -12,8 +12,8 @@ from jarvis_state_common import (
 )
 from jarvis_startup_watchdog import report_startup_progress
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "jarvis_state" logger name.
+logger = logging.getLogger("jarvis_state")
 
 _LAST_ACTIVE_SQL = _sql_session_last_active("s")
 _TOKENS_SQL = "(COALESCE(s.input_tokens, 0) + COALESCE(s.output_tokens, 0))"
@@ -125,12 +125,12 @@ class SessionMaintenanceMixin:
         with it, leaving ``ended_at IS NULL`` forever).  Rows of ``sources`` whose ``started_at`` AND
         canonical last activity are both older than ``max_idle_seconds`` get
         ``end_reason='startup_orphan_reap'`` (the ``started_at`` predicate protects fresh compression/branch
-        children whose copied activity is old).  Only pass sources whose lifecycle the caller owns — never
+        children whose copied activity is old).  Only pass sources whose lifecycle the caller owns â€” never
         messaging platforms like ``telegram`` (ending those triggers a routing loop).  ``exclude_ids`` spares
         rows this process still holds.  Non-destructive: messages kept, row resumable, first-reason-wins.
         With ``respect_gateway_heartbeats`` a row is reaped only when no live backend (heartbeat within
         ``heartbeat_staleness_seconds``, default ``2 * max_idle_seconds``) could own it: B owns S if
-        ``B.started_at <= S.started_at + grace`` (default = staleness) — grace covers a migrating backend
+        ``B.started_at <= S.started_at + grace`` (default = staleness) â€” grace covers a migrating backend
         whose sessions predate its first heartbeat, bounded so a PID-reuse respawn cannot protect rows
         forever.  Disable the gate only for state.db-owned sources.  SELECT, live-lease validation and UPDATE
         run in one ``BEGIN IMMEDIATE`` transaction; active leases/locks spare the row, expired guards are
@@ -237,7 +237,7 @@ class SessionMaintenanceMixin:
     def archive_stale_sessions(self, idle_days: float, *, exclude_pinned: bool = True) -> int:
         """Archive every session untouched for ``idle_days`` (freshest of ``last_activity_at`` /
         latest message / ``started_at``); may archive unended sessions.  ``archived = 0`` makes
-        repeats no-ops; only lineage tips (``end_reason <> 'compression'``) are candidates — a
+        repeats no-ops; only lineage tips (``end_reason <> 'compression'``) are candidates â€” a
         stale tip archives its chain via :meth:`set_session_archived`, so an old compressed-away
         root with a recent continuation is never matched.  The hidden canonical Bot Chat (same
         predicate as :meth:`set_session_pinned`) is exempt: only a deliberate archive may retire
@@ -317,7 +317,7 @@ class SessionMaintenanceMixin:
         :meth:`maybe_auto_prune_and_vacuum`; None = fall back to the time throttle.
 
         ``PRAGMA freelist_count / PRAGMA page_count`` read over the existing connection (never a byte-level
-        probe of the live file — see ``sqlite_safe_read``). This is what VACUUM would actually give back; it
+        probe of the live file â€” see ``sqlite_safe_read``). This is what VACUUM would actually give back; it
         is the gate :meth:`maybe_auto_prune_and_vacuum` uses to decide whether a full rewrite pays off
         (#54189).
         """
@@ -332,7 +332,7 @@ class SessionMaintenanceMixin:
 
     def vacuum(self) -> int:
         """VACUUM to reclaim space after large deletes (SQLite never shrinks on its own).
-        Takes an exclusive lock — callers must ensure no other writers are active.  FTS5
+        Takes an exclusive lock â€” callers must ensure no other writers are active.  FTS5
         segments are merged first (:meth:`optimize_fts`) so their pages are reclaimed too;
         returns the number of FTS indexes optimized (0 on merge failure / no FTS). A quarantined
         handle (corrupt image, replaced file, lost WAL generation) raises before any rewrite: a
@@ -408,7 +408,7 @@ class SessionMaintenanceMixin:
             )
             result["closed"] = len(closed)
             # VACUUM only if rows were freed, the time throttle passed AND the
-            # freelist ratio passed — it holds an exclusive lock for a full rewrite.
+            # freelist ratio passed â€” it holds an exclusive lock for a full rewrite.
             since_vacuum = _seconds_since(now, self.get_meta("last_vacuum"))
             vacuum_due = since_vacuum is None or since_vacuum >= min_vacuum_interval_days * 86400
             if vacuum and pruned > 0 and vacuum_due:
