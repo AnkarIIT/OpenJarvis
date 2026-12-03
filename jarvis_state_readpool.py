@@ -15,15 +15,15 @@ from typing import TYPE_CHECKING, Iterator, Optional
 if TYPE_CHECKING:  # pragma: no cover
     from jarvis_state import SessionDB
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "jarvis_state" logger name.
+logger = logging.getLogger("jarvis_state")
 
 # Ceiling on read-only connections ALIVE at once against one database FILE (idle
 # pooled + checked out, over every SessionDB on that file). One constant for both
 # the pool maxsize and the permit count: a LifoQueue only caps how many are
 # *returned*, and EMFILE is a peak-instant condition, so a connection holds a
 # permit for its whole lifetime; once permits are gone reads degrade to the
-# locked writer connection — slower, but not a wedge the supervisor can't see.
+# locked writer connection Ã¢â‚¬â€ slower, but not a wedge the supervisor can't see.
 # Transient SQLITE_IOERR retry budget for READ-ONLY opens (#100436). A WAL database being actively written
 # (checkpoint, WAL reset/truncate, frame flush) can surface "disk I/O error" to a concurrent ``mode=ro``
 # reader in a millisecond-wide transition window: the read-only connection cannot perform the WAL recovery a
@@ -37,7 +37,7 @@ _READ_POOL_MAX = 8
 # Ceiling ALIVE in this PROCESS across every state.db (a multiplexed gateway
 # opens one per profile); three profiles' worth, then readers degrade likewise.
 # _READ_POOL_MAX bounds one file. A multiplexed gateway serves N profiles from one process and each profile
-# has its OWN state.db, so a per-file ceiling still lets the descriptor cost grow with the profile count —
+# has its OWN state.db, so a per-file ceiling still lets the descriptor cost grow with the profile count Ã¢â‚¬â€
 # the same shape as the per-instance bug, one level out (#98573). Past it, readers on the (N+1)th file
 # degrade to their writer connection instead of opening descriptors, which is the same trade _READ_POOL_MAX
 # makes and for the same reason: a slow read path is recoverable, a process-wide EMFILE is not.
@@ -61,7 +61,7 @@ _FD_USAGE_CACHE_SECONDS = 0.25
 
 _process_read_permits = threading.BoundedSemaphore(_READ_POOL_PROCESS_MAX)
 
-# Read opens refused for low descriptor headroom — the only visible signal the
+# Read opens refused for low descriptor headroom Ã¢â‚¬â€ the only visible signal the
 # guard fires. Guarded by _read_budgets_lock.
 _read_open_denied_fd_headroom = 0
 
@@ -147,7 +147,7 @@ class _PathReadBudget:
     the wrong noun: the descriptors are spent on a *file*, so N SessionDB objects on one state.db each got
     their own allowance and peak scaled as ``N x (1 + _READ_POOL_MAX)``. A long-lived gateway holds at least
     two (``SessionStore`` and ``GatewayRunner`` open independent handles per profile path) and the count
-    grows with the profile count, which is how a healthy process walked into EMFILE — #98573.
+    grows with the profile count, which is how a healthy process walked into EMFILE Ã¢â‚¬â€ #98573.
     """
 
     def __init__(self) -> None:
