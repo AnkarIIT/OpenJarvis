@@ -3019,4 +3019,21 @@ OPTIONAL_ENV_VARS = {
     "JARVIS_EPHEMERAL_SYSTEM_PROMPT": _setting(
         "Ephemeral system prompt injected at API-call time (never persisted to sessions)",
         "Ephemeral system prompt", None),
+
+    # ── Voice companion (PetLoop: 24/7 listens + speaks) ──────────────────────
+    "PET": {
+        "enabled": False,
+        "record_seconds": 8,
+        "speech_timeout": 60,
+        "queue_size": 5,
+        "tts": {
+            "provider": "edge",
+            "voice": "en-US-SteffanDivineNeural",
+            "sample_rate": 24000,
+        },
+        "stt": {
+            "model": "base",
+            "language": "en",
+        },
+    },
 }
