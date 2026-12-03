@@ -11,8 +11,8 @@ import time
 import weakref
 from typing import Any, Dict, List, Optional, Tuple
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "jarvis_state" logger name.
+logger = logging.getLogger("jarvis_state")
 
 _TOKEN_COUNTERS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "reasoning_tokens")
 
@@ -91,7 +91,7 @@ class SessionUsageMixin:
 
         See #48173, #48248.
         """
-        # Barrier against queued token deltas — see update_session_model.
+        # Barrier against queued token deltas Ã¢â‚¬â€ see update_session_model.
         self.flush_token_counts()
 
         def _do(conn):
@@ -247,7 +247,7 @@ class SessionUsageMixin:
                     "%d queued delta(s) not persisted", join_timeout, len(self._token_queue))
                 return
         # Writer gone: apply leftovers synchronously under the same busy protocol. Wait out
-        # a flush caller-drain that already claimed busy — close() nulls the connection
+        # a flush caller-drain that already claimed busy Ã¢â‚¬â€ close() nulls the connection
         # right after this returns and must not yank it mid-batch.
         with self._token_queue_cond:
             deadline = time.monotonic() + join_timeout
@@ -304,10 +304,10 @@ class SessionUsageMixin:
             api_call_count, session_id)
         # Per-model attribution: the sessions row keeps one (model, provider) pair, so a
         # mid-session /model switch would attribute every token to the initial model. Only
-        # the incremental path records here — absolute cumulative updates cannot be split
+        # the incremental path records here Ã¢â‚¬â€ absolute cumulative updates cannot be split
         # back into routes; Insights reconciles the residual instead.
         # ``update_token_counts`` is the single chokepoint every per-API-call delta flows through (CLI,
-        # gateway, cron, delegated runs — see conversation_loop / codex_runtime), and each call carries the
+        # gateway, cron, delegated runs Ã¢â‚¬â€ see conversation_loop / codex_runtime), and each call carries the
         # model/provider *active at the time of that call*. Recording the per-call delta into
         # session_model_usage keyed by the live model preserves an accurate per-model breakdown regardless
         # of how many times the user switches. See #51607.
@@ -345,7 +345,7 @@ class SessionUsageMixin:
     ) -> None:
         """Accumulate a per-API-call usage delta into session_model_usage, inside the caller's
         write txn after the ``sessions`` UPDATE. A missing model/provider falls back to
-        the session row — except for aux rows (``task`` set), which must NOT inherit the
+        the session row Ã¢â‚¬â€ except for aux rows (``task`` set), which must NOT inherit the
         main-loop route (vision on gemini while the main loop runs anthropic): missing
         info stays 'unknown'/empty.
 
@@ -398,7 +398,7 @@ class SessionUsageMixin:
             return {}
         chain = self._session_lineage_root_to_tip(session_id)
         # An explicit ``/branch`` copy owns its spend: cut the walk at the nearest branch node so a
-        # resumed branch never absorbs aux rows billed to its source (hermes_state_messages does the same).
+        # resumed branch never absorbs aux rows billed to its source (jarvis_state_messages does the same).
         for i in range(len(chain) - 1, -1, -1):
             if self._is_explicit_branch_session(chain[i]):
                 chain = chain[i:]
