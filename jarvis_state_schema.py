@@ -1,7 +1,7 @@
 """Schema creation, column reconciliation, and FTS DDL management for SessionDB.
 
-Plain mixin for ``hermes_state.SessionDB`` (no ``__init__``/state of its own).
-Must never import jarvis_state (cycle); shared constants live in hermes_state_common.
+Plain mixin for ``jarvis_state.SessionDB`` (no ``__init__``/state of its own).
+Must never import jarvis_state (cycle); shared constants live in jarvis_state_common.
 """
 
 import contextlib
@@ -30,7 +30,7 @@ from jarvis_state_fts import _drop_orphan_fts_shadow_tables
 from jarvis_state_holders import _read_proc_argv
 
 # Pre-split logger identity so log filtering/capture is unchanged.
-logger = logging.getLogger("hermes_state")
+logger = logging.getLogger("jarvis_state")
 
 _FTS_HOLDER_ESCALATE_ATTEMPTS = 3
 _FTS_HOLDER_ESCALATE_SECONDS = 60.0
@@ -57,7 +57,7 @@ _READ_PROBE_STATEMENTS: Optional[tuple] = None
 _FTS_TRIGRAM_TRIGGERS = tuple(n for n in _FTS_TRIGGERS if "_trigram_" in n)
 _FTS_BASE_TRIGGERS = tuple(n for n in _FTS_TRIGGERS if n not in _FTS_TRIGRAM_TRIGGERS)
 
-# (base DDL, trigram DDL) keyed by "legacy inline layout?" — v23 external-content vs pre-v23 inline.
+# (base DDL, trigram DDL) keyed by "legacy inline layout?" Ã¢â‚¬â€ v23 external-content vs pre-v23 inline.
 _FTS_DDL = {False: (FTS_SQL, FTS_TRIGRAM_SQL), True: (LEGACY_FTS_SQL, LEGACY_FTS_TRIGRAM_SQL)}
 _LEGACY_INLINE_CONCAT_SQL = (
     "COALESCE(content, '') || ' ' || COALESCE(tool_name, '') || ' ' || COALESCE(tool_calls, '') "
@@ -175,7 +175,7 @@ def schema_read_probe_statements() -> tuple:
 
 
 class SessionSchemaMixin:
-    """See module docstring — mixin for SessionDB (Schema cluster)."""
+    """See module docstring Ã¢â‚¬â€ mixin for SessionDB (Schema cluster)."""
 
     def _dedupe_legacy_system_prompts(self, cursor: sqlite3.Cursor) -> None:
         """Move inline prompt snapshots into the shared content-addressed table. Any
@@ -285,7 +285,7 @@ class SessionSchemaMixin:
         ``messages`` table (FTS_STORAGE_VERSION < 3): its index holds a TRUNCATED
         projection for long tool rows that the checker/'delete' commands re-read
         as FULL content, a mismatch by construction. Such an index cannot be
-        repaired in place — it must be 'rebuild'-filled from the aligned
+        repaired in place Ã¢â‚¬â€ it must be 'rebuild'-filled from the aligned
         ``messages_fts_src`` view exactly once."""
         row = cursor.execute(
             "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'messages_fts'"
@@ -295,10 +295,10 @@ class SessionSchemaMixin:
     @staticmethod
     def _execute_ddl_skipping_settled_triggers(cursor: sqlite3.Cursor, ddl: str) -> None:
         """Run *ddl* statement by statement, skipping each ``DROP TRIGGER IF EXISTS x`` /
-        ``CREATE TRIGGER IF NOT EXISTS x …`` pair whose trigger already exists with the same body.
+        ``CREATE TRIGGER IF NOT EXISTS x Ã¢â‚¬Â¦`` pair whose trigger already exists with the same body.
 
         ``DROP TRIGGER IF EXISTS`` on an existing trigger takes SQLite's write lock (the
-        ``CREATE … IF NOT EXISTS`` forms do not), so the unconditional drop+recreate that lets a
+        ``CREATE Ã¢â‚¬Â¦ IF NOT EXISTS`` forms do not), so the unconditional drop+recreate that lets a
         changed trigger body roll out would otherwise block every open of a settled database
         behind a sibling process's transaction. ``sqlite_master.sql`` stores the CREATE text
         verbatim minus ``IF NOT EXISTS`` and the ``;``, so an exact comparison decides.
@@ -344,7 +344,7 @@ class SessionSchemaMixin:
         rebuild it ONCE (FTS_STORAGE_VERSION 2 -> 3). A v1/v2 base index carries token streams
         the raw-``messages`` external-content source cannot read back (truncated long tool
         rows, and tool rows whose full content was indexed under an old high-water mark), so
-        in-place continuity is not achievable — the ONLY valid transition is a full rebuild
+        in-place continuity is not achievable Ã¢â‚¬â€ the ONLY valid transition is a full rebuild
         from the view, under the shared cross-process rebuild admission. Legacy inline DBs
         skip this entirely (their index is self-contained; they still take the DDL on the
         optimize path)."""
@@ -473,7 +473,7 @@ class SessionSchemaMixin:
         )
         return None
 
-    # ── Stale-FTS recovery ─────────────────────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ Stale-FTS recovery Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     def _defer_stale_fts_for_holders(self, cursor: sqlite3.Cursor, foreign_holders) -> bool:
         """Record a deferral diagnostic for the foreign processes holding the DB; True = defer
@@ -535,7 +535,7 @@ class SessionSchemaMixin:
         if futile:
             logger.error(
                 "state.db FTS repair has been blocked by the same holder(s) for %d deferrals over %.0f min "
-                "(%s); waiting is futile. Stop ONLY the other holder(s) — this process keeps running and its "
+                "(%s); waiting is futile. Stop ONLY the other holder(s) Ã¢â‚¬â€ this process keeps running and its "
                 "own retry admits the rebuild within %.0fs of the holder leaving. `hermes doctor` shows this.",
                 holders_attempts, (now - holders_since) / 60.0,
                 ", ".join(f"pid {pid}: {_holder_cmdline(pid)}" for pid in holder_pids), _FTS_STALE_RETRY_SECONDS,
@@ -578,7 +578,7 @@ class SessionSchemaMixin:
 
         This is the in-process retry: bounded backoff from ``_FTS_STALE_RETRY_SECONDS`` doubling to
         ``_FTS_STALE_RETRY_MAX_SECONDS``, non-blocking admission (``timeout=0``) so a live holder is skipped
-        and tried again later, no new thread — the caller is an existing periodic tick (gateway
+        and tried again later, no new thread Ã¢â‚¬â€ the caller is an existing periodic tick (gateway
         housekeeping). See #100108, #97940.
         """
         if not self._fts_stale:
@@ -694,17 +694,17 @@ class SessionSchemaMixin:
             cursor.execute(f"DROP TABLE IF EXISTS {probe}")
         return True
 
-    # ── Declarative column reconciliation ──────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ Declarative column reconciliation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     @staticmethod
     def _parse_schema_columns(schema_sql: str) -> Dict[str, Dict[str, str]]:
         """Expected columns per table: execute SCHEMA_SQL in an in-memory database and read
         PRAGMA table_info (no regex). Memoized on disk keyed by a DDL hash (~85ms per
-        startup otherwise); only the reference-side parse is cached — diffing the LIVE
+        startup otherwise); only the reference-side parse is cached Ã¢â‚¬â€ diffing the LIVE
         database still runs every startup. A corrupt/stale cache degrades to recomputation."""
         cache_path = None
         schema_hash = hashlib.sha256(schema_sql.encode("utf-8")).hexdigest()
-        with contextlib.suppress(Exception):  # missing/corrupt cache → recompute below
+        with contextlib.suppress(Exception):  # missing/corrupt cache Ã¢â€ â€™ recompute below
             # Late import: resolves a test-patched hermes_constants.get_jarvis_home.
             from jarvis_constants import get_jarvis_home as _home
             cache_path = _home() / "cache" / "schema_columns.json"
@@ -771,7 +771,7 @@ class SessionSchemaMixin:
                         # Swallowing lock contention left the store half-reconciled ("no such
                         # column" on every read). Re-raise so the lock-patience wrapper retries init.
                         raise
-                    # Anything else permanently strands the store behind SCHEMA_SQL — be loud.
+                    # Anything else permanently strands the store behind SCHEMA_SQL Ã¢â‚¬â€ be loud.
                     logger.warning(
                         "reconcile %s.%s failed; store remains behind SCHEMA_SQL: %s", table_name, col_name, exc,
                     )
@@ -792,7 +792,7 @@ class SessionSchemaMixin:
     @staticmethod
     def _rebuild_table(cursor: sqlite3.Cursor, table: str, legacy_name: str, ddl: str, copy_sql: str, indexes=()) -> None:
         """RENAME *table* to *legacy_name*, CREATE it fresh from *ddl*, copy rows back with
-        *copy_sql*, DROP the legacy copy, recreate *indexes* — as ONE write transaction.
+        *copy_sql*, DROP the legacy copy, recreate *indexes* Ã¢â‚¬â€ as ONE write transaction.
 
         The writer connection is autocommit (``isolation_level=None``), so without an explicit
         BEGIN each statement commits on its own and a sibling process opening the same state.db
@@ -856,12 +856,12 @@ class SessionSchemaMixin:
     def _heal_session_model_usage_pk(self, cursor: sqlite3.Cursor) -> None:
         """Rebuild ``session_model_usage`` when its PRIMARY KEY lacks ``task``: installs already at
         v22+ when ``task`` landed carry the 5-column PK, the reconciler ADDs ``task`` but
-        SQLite cannot ALTER a PK, and the v22 rebuild is unreachable — every upsert then
+        SQLite cannot ALTER a PK, and the v22 rebuild is unreachable Ã¢â‚¬â€ every upsert then
         fails (ON CONFLICT mismatch), silently zeroing accounting. Idempotent. FK-off
         window: INSERT OR IGNORE does NOT suppress FK violations, so an orphaned usage row
         would abort the rebuild (PRAGMA foreign_keys is a no-op inside a transaction; none
         is open here). OR IGNORE: COALESCE(task, '') on legacy NULL rows can collide with a
-        genuine ''-task row — keep the first.
+        genuine ''-task row Ã¢â‚¬â€ keep the first.
 
         Installs whose ``state.db`` reached ``schema_version >= 22`` before the ``task`` dimension was added
         carry a 5-column PRIMARY KEY ``(session_id, model, billing_provider, billing_base_url,
@@ -909,7 +909,7 @@ class SessionSchemaMixin:
         finally:
             cursor.execute("PRAGMA foreign_keys=ON")
 
-    # ── _init_schema ───────────────────────────────────────────────────────
+    # Ã¢â€â‚¬Ã¢â€â‚¬ _init_schema Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
     def _init_schema(self):
         """Create tables and FTS if missing, reconcile columns, run data migrations. Column
@@ -933,7 +933,7 @@ class SessionSchemaMixin:
         self._reconcile_columns(cursor)
         self._heal_gateway_routing_pk(cursor)
         # Rebuild session_model_usage if its PRIMARY KEY lacks the ``task`` column (5-column PK on installs
-        # already at v22+ when the column landed — the version-gated rebuild is unreachable there, #73823).
+        # already at v22+ when the column landed Ã¢â‚¬â€ the version-gated rebuild is unreachable there, #73823).
         # Same PK-rebuild constraint as gateway_routing above.
         self._heal_session_model_usage_pk(cursor)
 
@@ -941,7 +941,7 @@ class SessionSchemaMixin:
         # (in SCHEMA_SQL the executescript would fail on legacy DBs).
         # Heal NULL ``active`` rows unconditionally on every startup. On real-world DBs the reconciler-added
         # ``active`` column can lack its NOT NULL DEFAULT 1 (older reconciler builds reconstructed the type
-        # without the default — see #51646: PRAGMA shows (17,'active','INTEGER',0,None,0) in the wild), so
+        # without the default Ã¢â‚¬â€ see #51646: PRAGMA shows (17,'active','INTEGER',0,None,0) in the wild), so
         # INSERTs that omitted the column wrote NULL and the ``WHERE active = 1`` transcript loaders hid the
         # whole history. The INSERTs now set active=1 explicitly; this idempotent repair un-hides rows
         # written before the fix. It was previously gated at ``current_version < 12`` which never re-ran for
@@ -1003,7 +1003,7 @@ class SessionSchemaMixin:
         # (v10 trigram backfill and v11 inline FTS re-index were superseded by v23 and removed.)
         # v11 (SUPERSEDED by v23): re-index FTS5 tables to cover tool_name + tool_calls in inline mode
         # (#16751). v23 drops and rebuilds both FTS tables in external-content form, so running the v11
-        # inline backfill first would only burn startup time and WAL space before v23 throws the work away —
+        # inline backfill first would only burn startup time and WAL space before v23 throws the work away Ã¢â‚¬â€
         # and its inline INSERT shape no longer matches the current external-content FTS_SQL anyway. Kept
         # only for source archaeology; unreachable while SCHEMA_VERSION >= 23.
         if current_version < 16:
@@ -1064,18 +1064,18 @@ class SessionSchemaMixin:
         # v23: FTS storage redesign (issues #22478, #43690, #55233). The v11 inline-mode FTS tables each
         # store a full private copy of every message (content || tool_name || tool_calls), and the trigram
         # index additionally covers role='tool' rows (~90% of message bytes: base64 payloads, file dumps) at
-        # ~2.6x amplification — together ~75% of state.db on heavy installs (observed: 18.9 GB of a 25 GB
-        # DB). OPT-IN, NOT AUTOMATIC. The transition (demote old vtables → new external-content schema →
-        # backfill → teardown → VACUUM) is disk-heavy (transient ~2x file size to fully reclaim via VACUUM)
-        # and long (~1-2h background on a 25 GB DB). Doing it silently on every big user's next open — with
-        # a completeness guarantee that depends on the process staying alive long enough — is the wrong
+        # ~2.6x amplification Ã¢â‚¬â€ together ~75% of state.db on heavy installs (observed: 18.9 GB of a 25 GB
+        # DB). OPT-IN, NOT AUTOMATIC. The transition (demote old vtables Ã¢â€ â€™ new external-content schema Ã¢â€ â€™
+        # backfill Ã¢â€ â€™ teardown Ã¢â€ â€™ VACUUM) is disk-heavy (transient ~2x file size to fully reclaim via VACUUM)
+        # and long (~1-2h background on a 25 GB DB). Doing it silently on every big user's next open Ã¢â‚¬â€ with
+        # a completeness guarantee that depends on the process staying alive long enough Ã¢â‚¬â€ is the wrong
         # default. So on an EXISTING install we touch nothing here: the v22 inline FTS keeps working exactly
         # as before, and we only record a flag advertising that the optimization is available. `hermes
         # sessions optimize-storage` performs the whole transition as one deliberate, disk-checked,
         # progress-reported foreground operation. DECOUPLED VERSIONING. Crucially, this does NOT hold back
         # the main schema_version. The FTS storage LAYOUT is tracked by an independent `fts_storage_version`
         # marker (see _fts_storage_version / SETTLE below), so schema_version advances to SCHEMA_VERSION
-        # here like every other migration — future v24+ migrations land automatically for legacy-FTS users
+        # here like every other migration Ã¢â‚¬â€ future v24+ migrations land automatically for legacy-FTS users
         # too. Only the FTS *layout* waits for opt-in.
         if (
             fts5_available
@@ -1094,7 +1094,7 @@ class SessionSchemaMixin:
             ).fetchone() is None:
                 self.set_meta("fts_storage_version", str(FTS_STORAGE_VERSION), cursor=cursor)
 
-        # Advance schema_version — deliberately NOT gated on the FTS opt-in (that would block
+        # Advance schema_version Ã¢â‚¬â€ deliberately NOT gated on the FTS opt-in (that would block
         # every future migration for a user who never optimizes). FTS5 unavailable is the
         # one skip: claiming current would lie.
         if current_version < SCHEMA_VERSION and fts_migrations_complete and fts5_available:
@@ -1102,7 +1102,7 @@ class SessionSchemaMixin:
 
     def _migrate_v22_session_model_usage(self, cursor: sqlite3.Cursor) -> None:
         """v22: ``task`` joins the session_model_usage PRIMARY KEY ('' = main loop; aux calls
-        named). SQLite cannot ALTER a PK, so rebuild; existing rows → task=''."""
+        named). SQLite cannot ALTER a PK, so rebuild; existing rows Ã¢â€ â€™ task=''."""
         try:
             # v22: task-dimension usage attribution (issue #23270). session_model_usage gains a ``task``
             # column ('' = main agent loop; 'vision'/'compression'/'title_generation'/... = auxiliary calls)
@@ -1250,7 +1250,7 @@ class SessionSchemaMixin:
 
     def _backfill_gateway_metadata_from_sessions_json(self, cursor: sqlite3.Cursor) -> None:
         """One-time v18 backfill of gateway metadata from sessions.json. Only fills NULL
-        columns — never overwrites data written by newer code."""
+        columns Ã¢â‚¬â€ never overwrites data written by newer code."""
         sessions_file = get_jarvis_home() / "sessions" / "sessions.json"
         if not sessions_file.exists():
             return
