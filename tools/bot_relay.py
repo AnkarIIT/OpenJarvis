@@ -518,7 +518,7 @@ def acquire_turn_lock(root: Path | str, profile: str, timeout_seconds: float | N
     the lock is a no-op — those installs never had this race path."""
     try:
         import fcntl
-    except ImportError:  # pragma: no cover — Windows
+    except ImportError:  # pragma: no cover - Windows
         logger.debug("bot turn lock disabled: fcntl unavailable on this platform")
         yield turn_lock_path(root, profile)
         return
