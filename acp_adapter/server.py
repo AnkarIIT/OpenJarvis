@@ -38,7 +38,7 @@ from acp_adapter.session import SessionManager, SessionState, _expand_acp_enable
 from acp_adapter.tools import build_tool_complete, build_tool_start, coerce_tool_args
 from agent.context_compressor import (COMPRESSED_SUMMARY_METADATA_KEY, ContextCompressor)
 from agent.interrupt_compat import request_hard_interrupt
-from tools.approval_context import reset_hermes_interactive_context, set_hermes_interactive_context
+from tools.approval_context import reset_jarvis_interactive_context, set_jarvis_interactive_context
 
 logger = logging.getLogger(__name__)
 
@@ -532,7 +532,7 @@ class HermesACPAgent(SlashCommandsMixin, acp.Agent):
 
         return InitializeResponse(
             protocol_version=acp.PROTOCOL_VERSION,
-            agent_info=Implementation(name="hermes-agent", version=HERMES_VERSION),
+            agent_info=Implementation(name="jarvis-agent", version=HERMES_VERSION),
             agent_capabilities=AgentCapabilities(
                 load_session=True,
                 prompt_capabilities=PromptCapabilities(image=True),
@@ -787,10 +787,10 @@ class HermesACPAgent(SlashCommandsMixin, acp.Agent):
                 _bind_guarded(stack, "approval callback", _approval)
             if edit_approval_requester:
                 _bind_guarded(stack, "edit approval requester", _edit_approval)
-            stack.callback(reset_hermes_interactive_context, set_hermes_interactive_context(True))
+            stack.callback(reset_jarvis_interactive_context, set_jarvis_interactive_context(True))
             # Tools tag side-effects with the ACP session (``kanban_create``); save/restore it.
-            stack.callback(_restore_env, "HERMES_SESSION_ID", os.environ.get("HERMES_SESSION_ID"))
-            os.environ["HERMES_SESSION_ID"] = session_id
+            stack.callback(_restore_env, "JARVIS_SESSION_ID", os.environ.get("JARVIS_SESSION_ID"))
+            os.environ["JARVIS_SESSION_ID"] = session_id
 
             # Auto-titling fires in the turn prologue; push the title now as a session-info update.
             def _notify_title_update(_title: str, _source: str) -> None:
