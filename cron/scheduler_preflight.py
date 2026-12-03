@@ -122,16 +122,16 @@ def _preflight_check_provider_key(job: dict, cfg: dict) -> Optional[str]:
 
 
 def _credential_store_scope_label() -> str:
-    """``[profile '<name>', HERMES_HOME <path>]`` for the home this preflight read credentials from.
+    """``[profile '<name>', JARVIS_HOME <path>]`` for the home this preflight read credentials from.
 
     The verdict must name the store it judged: a scheduler process whose home differs from the
-    shell where "the same credential works" (Docker HOME vs HERMES_HOME, a multiplexed satellite
+    shell where "the same credential works" (Docker HOME vs JARVIS_HOME, a multiplexed satellite
     profile, a gateway launched without the shell's env) otherwise reports a bare "No credentials
     stored" that cannot be told apart from a real login gap (#116213).
     """
     from jarvis_cli.profiles import get_active_profile_name
     from jarvis_constants import get_jarvis_home
-    return f"[profile '{get_active_profile_name() or 'default'}', HERMES_HOME {get_jarvis_home()}]"
+    return f"[profile '{get_active_profile_name() or 'default'}', JARVIS_HOME {get_jarvis_home()}]"
 
 
 def _primary_profile_routes_for_current_home() -> list:
