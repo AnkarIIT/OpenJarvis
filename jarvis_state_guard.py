@@ -20,7 +20,7 @@ except ImportError:  # pragma: no cover - stripped/scaffold installs only
 
 #: Env twin of ``_STATE_DB_GUARD_BYPASS`` for child processes (a module global
 #: cannot cross a process boundary, and ancestry arms the guard there).
-_STATE_DB_GUARD_BYPASS_ENV = "HERMES_STATE_DB_GUARD_BYPASS"
+_STATE_DB_GUARD_BYPASS_ENV = "JARVIS_STATE_DB_GUARD_BYPASS"
 
 
 def _real_platform_state_root() -> Optional[Path]:
