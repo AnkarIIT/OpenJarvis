@@ -1,4 +1,4 @@
-"""Telegram DM topic-mode mixin for :class:`hermes_state.SessionDB`."""
+"""Telegram DM topic-mode mixin for :class:`jarvis_state.SessionDB`."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from typing import Any, Dict, List, Optional
 from jarvis_state_common import _PREVIEW_ELIGIBLE_SQL, _PREVIEW_RAW_SELECT, _sql_session_last_active
 from jarvis_state_errors import StateDbReplacedError
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "jarvis_state" logger name.
+logger = logging.getLogger("jarvis_state")
 
 
 def _normalize_telegram_topic_profile_name(profile_name: Optional[str] = None) -> str:
-    """Empty/missing → ``"default"`` (single namespace for non-multiplexed gateways).
+    """Empty/missing Ã¢â€ â€™ ``"default"`` (single namespace for non-multiplexed gateways).
     Multiplexed callers must pass the *routed* profile (``source.profile``), never the
     process-global active profile."""
     name = str(profile_name or "").strip()
@@ -87,7 +87,7 @@ _UNLINKED_SELECT_HEAD = f"""
 _UNLINKED_SELECT_TAIL = """                    ORDER BY last_active DESC, s.started_at DESC
                     LIMIT ?
                     """
-# sessions.profile_name is NULL/empty for legacy rows → treat as default.
+# sessions.profile_name is NULL/empty for legacy rows Ã¢â€ â€™ treat as default.
 _UNLINKED_SCOPE_CLAUSES = """                      AND COALESCE(NULLIF(TRIM(s.profile_name), ''), 'default') = ?
                       AND NOT EXISTS (
                           SELECT 1 FROM telegram_dm_topic_bindings b
@@ -103,7 +103,7 @@ class SessionTelegramTopicsMixin:
 
     def _topic_read(self, read, empty):
         """Run ``read()``; an absent table reads as ``empty``. A pre-v3 table left by an upgrade
-        (#103363) raises ``no such column: profile_name`` — heal it and retry, otherwise the
+        (#103363) raises ``no such column: profile_name`` Ã¢â‚¬â€ heal it and retry, otherwise the
         write-only migration is never reached and topic mode silently reads as off forever."""
         try:
             return read()
@@ -139,12 +139,12 @@ class SessionTelegramTopicsMixin:
                 have = {row[1] for row in conn.execute(f"PRAGMA table_info('{table}')")}
                 if "profile_name" in have:
                     continue
-                # v1/v2 → v3. SQLite can't ALTER a PK or FK, so rebuild (also supplies v2's
+                # v1/v2 Ã¢â€ â€™ v3. SQLite can't ALTER a PK or FK, so rebuild (also supplies v2's
                 # ON DELETE CASCADE); _rebuild_table runs inside the open BEGIN IMMEDIATE so a crash
                 # rolls back instead of stranding rows (#42004). A {table}_new left by an older
                 # build's executescript crash is dropped first; its legacy table is still intact.
                 # v1 bindings had no ON DELETE CASCADE, so pruned sessions left orphan rows that
-                # the v3 FK (foreign_keys=ON on the writer) would reject — copy only live ones.
+                # the v3 FK (foreign_keys=ON on the writer) would reject Ã¢â‚¬â€ copy only live ones.
                 legacy_columns = columns.replace("profile_name, ", "", 1)
                 live = " WHERE EXISTS (SELECT 1 FROM sessions s WHERE s.id = session_id)" if "session_id" in columns else ""
                 conn.execute(f"DROP TABLE IF EXISTS {table}_new")
@@ -291,8 +291,8 @@ class SessionTelegramTopicsMixin:
                 return 0
             if not deleted:
                 return 0
-            # Last binding gone → disable topic mode in the same transaction (no
-            # read-after-prune race). telegram_dm_topic_mode absent — binding prune still stands.
+            # Last binding gone Ã¢â€ â€™ disable topic mode in the same transaction (no
+            # read-after-prune race). telegram_dm_topic_mode absent Ã¢â‚¬â€ binding prune still stands.
             with contextlib.suppress(sqlite3.OperationalError):
                 remaining = conn.execute("""
                     SELECT 1 FROM telegram_dm_topic_bindings
@@ -346,7 +346,7 @@ class SessionTelegramTopicsMixin:
         self._execute_write(_do)
 
     def is_telegram_session_linked_to_topic(self, *, session_id: str) -> bool:
-        """True if the session is bound to any Telegram DM topic (absent tables → False)."""
+        """True if the session is bound to any Telegram DM topic (absent tables Ã¢â€ â€™ False)."""
         row = self._topic_read_one("""
                     SELECT 1 FROM telegram_dm_topic_bindings
                     WHERE session_id = ?
