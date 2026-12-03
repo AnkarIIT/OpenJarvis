@@ -13,10 +13,10 @@ from jarvis_state_common import (FTS_CJK_STALE_KEY, FTS_STALE_KEY, _FTS_CJK_TRIG
     routed_sessions_setting)
 from jarvis_state_errors import is_fts_scoped_corruption_error
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "jarvis_state" logger name.
+logger = logging.getLogger("jarvis_state")
 
-# ── CJK-bigram FTS index (replaces the trigram index when available) ────
+# â”€â”€ CJK-bigram FTS index (replaces the trigram index when available) â”€â”€â”€â”€
 # Trigram needs >=3 chars per term, so 1-2 char CJK terms fell through to a LIKE
 # table scan; ``cjk_unicode61`` (native/fts5_cjk/, loadable) re-emits CJK runs as
 # overlapping bigrams. Same v23 discipline as the trigram table: external-content
@@ -27,10 +27,10 @@ logger = logging.getLogger("hermes_state")
 #
 # Split DDL: the table/view is safe to ensure any time; triggers are created ONLY
 # while the index is complete-or-marker-gated. A stale index must keep its
-# triggers DROPPED — an external-content 'delete' for a rowid the index never
+# triggers DROPPED â€” an external-content 'delete' for a rowid the index never
 # held is the canonical FTS5 corruption hazard.
 # The trigram tokenizer needs >=3 chars per query term, so 1-2 char CJK terms (ubiquitous in Korean/Chinese:
-# 일본, 구글, 项目, ...) fall through to a LIKE full-table scan — measured 3-6s CPU per query on multi-GB installs
+# ì¼ë³¸, êµ¬ê¸€, é¡¹ç›®, ...) fall through to a LIKE full-table scan â€” measured 3-6s CPU per query on multi-GB installs
 # and the dominant base cost of session_search on CJK workloads. ``cjk_unicode61`` (native/fts5_cjk/, a
 # ~250-line loadable FTS5 tokenizer with no dependencies) wraps unicode61: maximal CJK runs are re-emitted
 # as overlapping character bigrams (Lucene CJKAnalyzer semantics), everything else passes through unchanged.
@@ -189,7 +189,7 @@ class SessionFtsSetupMixin:
         tool_name, so "stored CREATE lacks tool_name" catches them all. False when absent.
 
         v23's messages_fts is external-content over THREE real columns (content, tool_name, tool_calls).
-        Every pre-v23 shape lacks the tool_name/tool_calls columns — whether the old inline single-column
+        Every pre-v23 shape lacks the tool_name/tool_calls columns â€” whether the old inline single-column
         form (v11..v22) or the even older external-content single-column form (v10-era, pre-#16751). We
         therefore detect "needs optimize" as "the stored CREATE lacks the tool_name column", which is the
         precise v23 marker and correctly catches BOTH legacy variants.
@@ -241,10 +241,10 @@ class SessionFtsSetupMixin:
 
     def _ensure_fts_cjk_schema(self, cursor) -> None:
         """Create / repair / self-heal the CJK-bigram index (see the module comment).
-        Sets ``_fts_cjk_available``; never raises. Loaded + absent → create (a
+        Sets ``_fts_cjk_available``; never raises. Loaded + absent â†’ create (a
         populated DB gets backfill markers and is NOT served until optimize-storage
-        backfills); loaded + present → ensure triggers, honour the stale breadcrumb;
-        NOT loaded + live triggers → drop them (INSERTs must not fail at trigger time)."""
+        backfills); loaded + present â†’ ensure triggers, honour the stale breadcrumb;
+        NOT loaded + live triggers â†’ drop them (INSERTs must not fail at trigger time)."""
         try:
             cjk_present = bool(cursor.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'messages_fts_cjk'"
@@ -260,7 +260,7 @@ class SessionFtsSetupMixin:
                         # Breadcrumb FIRST (a crash between the two is merely conservative).
                         logger.warning(
                             "messages_fts_cjk triggers present but the "
-                            "cjk_unicode61 tokenizer is unavailable (%s) — "
+                            "cjk_unicode61 tokenizer is unavailable (%s) â€” "
                             "dropping the cjk triggers so message writes keep "
                             "working. CJK search falls back to trigram/LIKE; "
                             "run `hermes sessions optimize-storage` on a host "
@@ -347,7 +347,7 @@ class SessionFtsSetupMixin:
         """Corruption SQLite identifies as FTS-scoped (SQLITE_CORRUPT_VTAB, or an ``fts5:``
         report naming ``messages_fts*`` on builds without result codes); a bare malformed
         image is structural. One rule, shared with ``classify_persistence_error`` and the
-        gateway transcript retry: see :func:`hermes_state_errors.is_fts_scoped_corruption_error`."""
+        gateway transcript retry: see :func:`jarvis_state_errors.is_fts_scoped_corruption_error`."""
         return is_fts_scoped_corruption_error(exc)
 
     def _enter_fts_fail_open(self, exc: sqlite3.DatabaseError) -> bool:
@@ -402,15 +402,15 @@ class SessionFtsSetupMixin:
         )
         return True
 
-    # ── Chunked FTS rebuild engine (v23 opt-in optimize) ──
+    # â”€â”€ Chunked FTS rebuild engine (v23 opt-in optimize) â”€â”€
     # One blocking rebuild held the write lock ~16 min on a 25 GB DB, so the
     # backfill runs in small chunks (each its own short transaction, resumable from
     # fts_rebuild_progress, claimed by CAS). A greedy loop starved other writers:
     # a pause of max(MIN_PAUSE, chunk cost x DUTY_FACTOR) caps the duty cycle
     # cross-process, unlike any same-process activity stamp.
     _FTS_REBUILD_CHUNK_ROWS = 500
-    _FTS_REBUILD_DUTY_FACTOR = 4.0      # sleep >= 4x chunk cost (≤20% duty)
-    _FTS_REBUILD_MIN_PAUSE = 0.2        # seconds — floor between chunks
+    _FTS_REBUILD_DUTY_FACTOR = 4.0      # sleep >= 4x chunk cost (â‰¤20% duty)
+    _FTS_REBUILD_MIN_PAUSE = 0.2        # seconds â€” floor between chunks
 
     # Demoted v22 FTS shadow tables awaiting teardown: DROP of a multi-GB vtable
     # blocks for minutes, so the v23 migration renames the orphaned shadow tables
