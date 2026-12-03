@@ -16,8 +16,8 @@ from jarvis_state_common import (
     _RECOVERABLE_END_REASONS_SQL, _RESET_CHILD_SQL, _RESET_END_REASONS_SQL, _sql_json_extract,
     _sql_session_last_active)
 
-# Log-record parity with the origin module (caplog tests pin "hermes_state").
-logger = logging.getLogger("hermes_state")
+# Log-record parity with the origin module (caplog tests pin "jarvis_state").
+logger = logging.getLogger("jarvis_state")
 
 # Recursive CTE naming a session plus its compression ancestors (rows a
 # resume must keep on one routing peer); branch/delegate/tool/reset rows stop it
@@ -250,7 +250,7 @@ class SessionGatewayMixin:
             )
             if ancestors:
                 return
-            # The UPDATE silently no-ops on a missing row — insert it with full identity.
+            # The UPDATE silently no-ops on a missing row â€” insert it with full identity.
             if conn.execute("SELECT 1 FROM sessions WHERE id = ? LIMIT 1", (session_id,)).fetchone() is None:
                 conn.execute(
                     """INSERT INTO sessions (
@@ -308,11 +308,11 @@ class SessionGatewayMixin:
 
     def list_never_active_keyed_sessions(self, *, older_than_days: float) -> List[Dict[str, Any]]:
         """Keyed, still-open rows with no evidence of a single turn (no messages, tokens, tool/API calls,
-        activity, or title): leaked fixtures or chats routed but never answered. Safe to drop — the gateway
+        activity, or title): leaked fixtures or chats routed but never answered. Safe to drop â€” the gateway
         mints a fresh session on the next message. Needs its own selector because ``bulk prune``/``archive``
         are pinned to ``ended_at IS NOT NULL``. ``pinned``/``archived`` = explicit keep intent.
 
-        That is exactly the shape of a leaked test fixture (#82770) — and also of a chat that was routed but
+        That is exactly the shape of a leaked test fixture (#82770) â€” and also of a chat that was routed but
         never answered.
         """
         cutoff = time.time() - (float(older_than_days) * 86400.0)
@@ -391,7 +391,7 @@ class SessionGatewayMixin:
         self, *, platform: Optional[str] = None, active_only: bool = True) -> List[Dict[str, Any]]:
         """List gateway sessions (rows with a session_key): newest row per key, one live
         mapping per routing key. ``platform`` filters on ``source``."""
-        # Full rows carry token/cost totals — drain queued async accounting deltas first.
+        # Full rows carry token/cost totals â€” drain queued async accounting deltas first.
         self.flush_token_counts()
         query = f"""
             SELECT sessions.*,
@@ -419,7 +419,7 @@ class SessionGatewayMixin:
         """Find the latest recoverable gateway session for a routing peer. The durable ``session_key`` on the row rebuilds a missing/pruned ``sessions.json`` mapping. Rows
         ended only by the old ``agent_close`` bug or a mistaken TUI ``ws_orphan_reap`` are recoverable;
         explicit boundaries (/new, /resume switches, compression splits) are not. Ranked by
-        ``last_activity_at`` (fallback ``started_at`` — alone it resurrected days-old zombies); rows with
+        ``last_activity_at`` (fallback ``started_at`` â€” alone it resurrected days-old zombies); rows with
         messages win, but an empty keyed row still beats ``None`` (which mints a new id while the transcript
         may live under a compression child). Reset fence: a candidate is rejected when a peer boundary row
         ended *after* its last activity, or the has-messages ranking could reach behind a /new. The
@@ -432,7 +432,7 @@ class SessionGatewayMixin:
         Reset boundaries fence recovery (#68539): an intentional boundary such as ``session_reset`` (or any
         explicit non-recoverable end_reason) must block fallback to an *older* row for the same peer. Each
         candidate is therefore rejected when a boundary row for the peer ended *after* the candidate's last
-        activity — if the conversation's most recent event is an intentional reset, recovery returns nothing
+        activity â€” if the conversation's most recent event is an intentional reset, recovery returns nothing
         rather than reaching behind it.
         """
         if not session_key:
@@ -459,7 +459,7 @@ class SessionGatewayMixin:
         Adoptable only when exactly one keyed predecessor can be named: ``lineage`` (``parent_session_id``
         is a keyed row of the same source; no time window) or ``contiguity`` (exactly one keyed same-source
         row with compatible ``user_id`` fell quiet within *max_gap_s* of the orphan's start and is older
-        than its last activity). Ambiguity is reported ``adoptable=False`` with a reason, never guessed —
+        than its last activity). Ambiguity is reported ``adoptable=False`` with a reason, never guessed â€”
         mis-adopting splices one person's conversation into another's chat. Branch/delegate/tool rows are
         excluded: unkeyed by design, not damage."""
         gap = self._ORPHAN_ADOPTION_MAX_GAP_S if max_gap_s is None else float(max_gap_s)
@@ -525,7 +525,7 @@ class SessionGatewayMixin:
             # Belt-and-suspenders for gateway routing metadata (#59527): the gateway re-records the peer on
             # the child after rotation (d5b4879d4), but a hard crash between child creation and that write
             # leaves the child row without origin columns, so ``find_latest_gateway_session_for_peer`` can't
-            # recover the mapping on restart. Inherit them from the parent at creation time — but ONLY for
+            # recover the mapping on restart. Inherit them from the parent at creation time â€” but ONLY for
             # compression forks (parent already ended with end_reason='compression'). Delegate/subagent
             # children are spawned while the parent is still live and must NOT inherit routing keys, or peer
             # recovery could repoint gateway traffic into a subagent's session.
@@ -543,7 +543,7 @@ class SessionGatewayMixin:
                 (donor["session_key"], donor["chat_id"], donor["chat_type"], donor["thread_id"],
                  donor["user_id"], donor["origin_json"], donor["display_name"], donor_id, orphan_id),
             )
-            # Retire under a reason recovery does NOT treat as resumable — 'agent_close' /
+            # Retire under a reason recovery does NOT treat as resumable â€” 'agent_close' /
             # 'ws_orphan_reap' would keep it in the running and the orphan could lose the chat again.
             conn.execute(
                 "UPDATE sessions SET ended_at = COALESCE(ended_at, ?), "
@@ -691,18 +691,18 @@ class SessionGatewayMixin:
         The mirror of :meth:`rekey_profile_state`: a rename must rekey a profile's identity, a
         delete must purge it. ``agent:<name>:*`` routing keys, ``gateway_heartbeats.profile``,
         ``delivery_obligations`` and the telegram topic tables are bookkeeping for a profile that
-        no longer exists — left behind, every inbound event on a chat keyed to the deleted name
+        no longer exists â€” left behind, every inbound event on a chat keyed to the deleted name
         enters the routing index, resolves a profile whose directory is gone, and logs
         ``Profile '<name>' does not exist`` on each event for the life of the store.
 
         What each store gets, and why:
 
-        * Routing keys and heartbeat rows are hard-deleted — pure bookkeeping for a dead name.
+        * Routing keys and heartbeat rows are hard-deleted â€” pure bookkeeping for a dead name.
         * ``delivery_obligations`` rows are **terminalized** (``state='abandoned'``), not deleted:
           a pending obligation is delivery state that should not vanish silently, and the ledger's
           own retention prunes abandoned rows. Delivered history is left as it was.
         * ``sessions`` rows are not deleted here: this helper settles identity, not history, and it
-          does not decide what a delete leaves of a profile's conversation record — ``delete_profile``
+          does not decide what a delete leaves of a profile's conversation record â€” ``delete_profile``
           removes the profile's own home, ``state.db`` included, with the directory. Rows in a shared
           store keep whatever ownership they had; re-binding or archiving them belongs to the flow
           that recreates the name, not to this purge.
@@ -729,7 +729,7 @@ class SessionGatewayMixin:
             if "delivery_obligations" in existing:
                 # Terminalize, never hard-delete: a pending obligation is delivery state someone may
                 # still care about, and the ledger's own retention prunes abandoned rows. Only
-                # non-terminal rows are touched — delivered history is left exactly as it was.
+                # non-terminal rows are touched â€” delivered history is left exactly as it was.
                 # A ledger created before ``adapter_profile`` existed matches on namespace alone.
                 by_profile = ("adapter_profile = ? OR "
                               if "adapter_profile" in topic_columns.get("delivery_obligations", set())
@@ -763,7 +763,7 @@ class SessionGatewayMixin:
         JSON string or parsed dict). Precedence: nested ``gateway_runtime`` (gateway sync /
         CLI ``/model``), then top-level ``provider``/``base_url``/``api_mode`` (TUI), then
         ``billing_provider`` so sessions that never ran ``/model`` still restore the
-        provider that served them. Empty dict on parse failure — resume uses ambient config."""
+        provider that served them. Empty dict on parse failure â€” resume uses ambient config."""
         from jarvis_state import _BARE_BILLING_PROVIDERS
         raw = (session_meta or {}).get("model_config")
         if isinstance(raw, str):
@@ -781,7 +781,7 @@ class SessionGatewayMixin:
         top_level = {key: raw.get(key) for key in ("provider", "base_url", "api_mode") if raw.get(key)}
         if top_level:
             return top_level
-        # billing_provider is COALESCE-written on the first accounted API call — the only durable
+        # billing_provider is COALESCE-written on the first accounted API call â€” the only durable
         # record for sessions that never ran /model. Bare buckets ("auto"/"custom") are not
         # routable identities; filter them so resume falls back to the ambient default.
         billing_provider = str((session_meta or {}).get("billing_provider") or "").strip()
@@ -818,7 +818,7 @@ class SessionGatewayMixin:
 
     def prune_stale_heartbeats(self, *, max_age_seconds: float) -> List[str]:
         """Drop heartbeat rows older than the staleness window; return removed backend ids.
-        Safe from any process — only stale rows are touched."""
+        Safe from any process â€” only stale rows are touched."""
         if max_age_seconds <= 0:
             return []
         cutoff = time.time() - max_age_seconds
@@ -871,7 +871,7 @@ class SessionGatewayMixin:
             return []
 
     def claim_handoff(self, session_id: str) -> bool:
-        """Atomically transition pending → running. Returns True if claimed."""
+        """Atomically transition pending â†’ running. Returns True if claimed."""
         return self._write_rowcount(
             "UPDATE sessions SET handoff_state = 'running' WHERE id = ? AND handoff_state = 'pending'",
             (session_id,),
@@ -892,8 +892,8 @@ class SessionGatewayMixin:
         """Mark a handoff failed and record the reason; True when a row transitioned. ``only_states`` makes
         the write a compare-and-swap on ``handoff_state``. Waiters that give up (CLI 60s poll, Desktop
         bounded poll) MUST pass ``only_states=("pending",)``: once the watcher has claimed the row
-        (``running``) it owns the terminal state, and an unconditional waiter-side fail races the dispatch —
-        the gateway later overwrites ``failed`` → ``completed`` after the user was told the gateway is down
+        (``running``) it owns the terminal state, and an unconditional waiter-side fail races the dispatch â€”
+        the gateway later overwrites ``failed`` â†’ ``completed`` after the user was told the gateway is down
         (split-brain: the handoff delivered and ``switch_session`` re-pointed the session). The watcher
         fails its OWN claimed row unconditionally."""
         states = tuple(only_states) if only_states else ()
@@ -903,7 +903,7 @@ class SessionGatewayMixin:
 
     def reclaim_stale_running_handoffs(self, error: str) -> List[str]:
         """Fail every handoff stuck in ``running``; returns the ids reclaimed. Only the gateway watcher sets
-        ``running``, for one in-process dispatch — so a ``running`` row at watcher startup belongs to a
+        ``running``, for one in-process dispatch â€” so a ``running`` row at watcher startup belongs to a
         PREVIOUS gateway that died mid-dispatch. It is poisonous: ``request_handoff`` only accepts
         NULL/``completed``/``failed``, so the session could never hand off again, with no error surfaced.
         Failing rather than re-queueing is deliberate: the dead gateway may already have switched the
