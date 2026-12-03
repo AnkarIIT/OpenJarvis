@@ -1,0 +1,8 @@
+# Jarvis AI Backend - Local AI Server.
+# Local-first: chat sessions are persisted to SQLite (~/.jarvis/chat_history.db).
+# Deps are EXACTLY pinned (no ranges) per repo policy; bump pins + regenerate
+# with `uv lock` when updating.
+fastapi==0.133.1
+uvicorn[standard]==0.41.0
+pydantic==2.13.4
+httpx==0.28.1
