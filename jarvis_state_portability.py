@@ -1,7 +1,7 @@
 """Session listing/rich rows, export, and import (portability) for SessionDB.
 
-Plain mixin for ``hermes_state.SessionDB`` (no ``__init__``/state of its own).
-Must never import jarvis_state (cycle); shared constants live in hermes_state_common.
+Plain mixin for ``jarvis_state.SessionDB`` (no ``__init__``/state of its own).
+Must never import jarvis_state (cycle); shared constants live in jarvis_state_common.
 """
 
 import logging
@@ -18,7 +18,7 @@ from jarvis_state_ids import new_session_id
 from jarvis_state_common import SCHEMA_SQL, _PREVIEW_RAW_SUBQUERY_SQL, _shape_preview, _sql_session_last_active
 
 # Pre-split logger identity so log filtering/capture is unchanged.
-logger = logging.getLogger("hermes_state")
+logger = logging.getLogger("jarvis_state")
 
 _IMPORT_SESSION_TEXT_FIELDS = (
     "source", "user_id", "model", "system_prompt", "end_reason", "cwd", "git_branch", "git_repo_root",
@@ -88,7 +88,7 @@ def _export_timings(messages: List[Dict[str, Any]], session_id: Optional[str] = 
     timestamps whether a slow turn was one long model gap or many small tool
     intervals. Hermes persists no model/tool stopwatch samples, so message
     timestamps are the durable floor (``complete`` is therefore always False).
-    Ids, roles, counts and durations only — never prompt text, arguments or results.
+    Ids, roles, counts and durations only â€” never prompt text, arguments or results.
     Corrupt timestamp cells go through ``coerce_epoch`` like every other reader: they
     count as ``missing`` and never abort the export.
     """
@@ -122,7 +122,7 @@ def _export_timings(messages: List[Dict[str, Any]], session_id: Optional[str] = 
 
 
 class SessionPortabilityMixin:
-    """See module docstring — mixin for SessionDB (Port cluster)."""
+    """See module docstring â€” mixin for SessionDB (Port cluster)."""
 
     @staticmethod
     def _find_foreign_import_on_conn(conn, origin):
@@ -240,7 +240,7 @@ class SessionPortabilityMixin:
         if not ids:
             return {}
         # Old SQLite caps bound variables at 999 (SQLITE_MAX_VARIABLE_NUMBER); limit=10000
-        # callers exist. Chunk here — the single choke point.
+        # callers exist. Chunk here â€” the single choke point.
         _CHUNK = 900
         if len(ids) > _CHUNK:
             result: Dict[str, Dict[str, Any]] = {}
@@ -274,7 +274,7 @@ class SessionPortabilityMixin:
                 """, (SKILL_SCAFFOLD_SQL_LIKE, int(limit)))
         return [dict(row) for row in rows]
 
-    # ── Export ─────────────────────────────────────────────────────────────
+    # â”€â”€ Export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     def _with_messages(self, session: Dict[str, Any]) -> Dict[str, Any]:
         messages = self.get_messages(session["id"])
@@ -327,7 +327,7 @@ class SessionPortabilityMixin:
         ``donor_db.export_session_lineage()`` -> ``self.import_sessions()``: runtime
         fields reset, already-present ids skipped (idempotent). With ``retire_donor`` and
         a complete adoption, donor rows are ARCHIVED (never deleted) with
-        ``end_reason='adopted_by_profile'`` — deliberately NOT in the recoverable set, so
+        ``end_reason='adopted_by_profile'`` â€” deliberately NOT in the recoverable set, so
         resurrection cannot undo an adoption. Returns the ``import_sessions`` dict plus
         ``adopted`` and ``donor_retired`` (True only when EVERY segment retired).
 
@@ -354,7 +354,7 @@ class SessionPortabilityMixin:
             if donor_count > local_count:
                 donor_ahead = True
                 logger.warning("adoption divergence: donor segment %s has %d messages, "
-                               "local copy has %d — donor will NOT be retired", seg_id, donor_count, local_count)
+                               "local copy has %d â€” donor will NOT be retired", seg_id, donor_count, local_count)
 
         result = self.import_sessions([dict(seg) for seg in segments])
         imported = int(result.get("imported") or 0)
@@ -373,7 +373,7 @@ class SessionPortabilityMixin:
         """Archive one adopted donor segment; False when skipped or failed. TOCTOU close-out:
         the divergence guard used EXPORT-TIME counts; re-read both stores right before
         stamping so donor growth never lands behind a non-recoverable archive
-        (equal-count CONTENT divergence is accepted — bytes stay in the donor either way).
+        (equal-count CONTENT divergence is accepted â€” bytes stay in the donor either way).
         A retirement failure must not fail the adoption (a later resume retries
         idempotently), but never claims success it didn't have."""
         try:
@@ -381,7 +381,7 @@ class SessionPortabilityMixin:
             local_now = len(self.get_messages(seg_id))
             if donor_now > local_now:
                 logger.warning(
-                    "adoption divergence at retire time: donor segment %s grew to %d messages (local %d) — "
+                    "adoption divergence at retire time: donor segment %s grew to %d messages (local %d) â€” "
                     "leaving donor unretired", seg_id, donor_now, local_now,
                 )
                 return False
@@ -395,7 +395,7 @@ class SessionPortabilityMixin:
             logger.warning("failed to retire donor segment %s after adoption", seg_id, exc_info=True)
             return False
 
-    # ── Import ─────────────────────────────────────────────────────────────
+    # â”€â”€ Import â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     @staticmethod
     def _import_text_or_none(value: Any, field: str) -> Optional[str]:
@@ -574,7 +574,7 @@ class SessionPortabilityMixin:
         same payload; otherwise it is detached so partial imports pass FK validation.
         Gateway routing, handoff, rewind and other live runtime state are reset: this
         restores history, not ownership of a live channel or process. Export INCLUDES
-        ``last_activity_*`` but import RESETS them to NULL — resurrecting a stale
+        ``last_activity_*`` but import RESETS them to NULL â€” resurrecting a stale
         "working ..." label would fabricate activity the watchdog acts on (pinned).
 
         Activity contract (#76354 review S4): export INCLUDES the live activity fields (``last_activity_at``
