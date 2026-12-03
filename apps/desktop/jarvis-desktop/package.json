@@ -1,0 +1,58 @@
+{
+  "name": "jarvis-desktop",
+  "version": "1.0.0",
+  "description": "A ChatGPT-style desktop chat app with voice companion pet",
+  "author": "Jarvis Team",
+  "productName": "Jarvis",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-builder",
+    "dist": "npm run package"
+  },
+  "keywords": [
+    "chat",
+    "ai",
+    "jarvis",
+    "desktop",
+    "voice"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "electron": "^38.10.2",
+    "electron-builder": "^26.15.3"
+  },
+  "devDependencies": {
+    "electron": "^38.10.2",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.jarvis.desktop",
+    "productName": "Jarvis",
+    "version": "1.0.0",
+    "description": "A ChatGPT-style desktop chat app with voice companion pet",
+    "copyright": "Copyright © 2026 Jarvis Team",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "assets/icon.icns"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "assets/icon.png"
+    }
+  },
+  "type": "commonjs"
+}
