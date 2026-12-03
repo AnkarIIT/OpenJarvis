@@ -1,0 +1,5 @@
+dashboard:
+  basic_auth:
+    username: "admin"
+    password_hash: "scrypt$16384$8$1$/4PR4sw/8NAw3Bn6m23BLg==$EmI0N6j6KwktdQGrFj/A4n6ZxBFfwiUtPMvt2F6Ik98="
+  public_url: "https://jarvis.yourdomain.com"
