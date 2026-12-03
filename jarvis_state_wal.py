@@ -1,6 +1,6 @@
 """SQLite journal-mode and PRAGMA policy for state.db (split from jarvis_state).
 
-Patchable helpers are looked up as module globals at call time, so tests patch ``hermes_state_wal.<name>``.
+Patchable helpers are looked up as module globals at call time, so tests patch ``jarvis_state_wal.<name>``.
 """
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ from typing import Any, Dict, Optional
 
 from jarvis_cli.sqlite_runtime import is_sqlite_wal_reset_vulnerable as _is_sqlite_wal_reset_vulnerable
 
-# Log-record parity with the origin module (caplog tests pin "hermes_state").
-logger = logging.getLogger("hermes_state")
+# Log-record parity with the origin module (caplog tests pin "jarvis_state").
+logger = logging.getLogger("jarvis_state")
 
 
 # WAL needs mmap shared memory + fcntl byte-range locks. Network filesystems (NFS, SMB/CIFS, some FUSE, WSL1) raise
@@ -30,7 +30,7 @@ _WAL_INCOMPAT_MARKERS = ("locking protocol", "not authorized", "disk i/o error")
 _WAL_SIZE_LIMIT_BYTES = 64 * 1024 * 1024  # 64 MiB
 
 # Once-per-process-per-db_label dedup sets (kanban_db.connect() runs on every kanban operation, so an undeduped
-# line would repeat per connection). Tests clear these via ``hermes_state_wal.<name>``.
+# line would repeat per connection). Tests clear these via ``jarvis_state_wal.<name>``.
 _wal_fallback_warned_paths: set[str] = set()
 _wal_fallback_warned_lock = threading.Lock()
 
@@ -49,7 +49,7 @@ _journal_upgrade_warned_paths: set = set()
 _journal_upgrade_warned_lock = threading.Lock()
 
 _CANNOT_VERIFY_DELETE_MSG = ("could not verify journal mode before applying configured journal_mode=delete (database "
-                             "is locked — possible concurrent openers); refusing to downgrade a database this process "
+                             "is locked Ã¢â‚¬â€ possible concurrent openers); refusing to downgrade a database this process "
                              "does not exclusively own")
 
 
@@ -106,7 +106,7 @@ def _apply_macos_checkpoint_barrier(conn: sqlite3.Connection) -> None:
 
     During a launchd *system* shutdown/reboot the OS page cache is dropped (effectively a power-loss event
     for in-flight pages), so a WAL checkpoint whose ``fsync()`` "reported" durable may never have hit the
-    platter — corrupting ``state.db`` with a malformed image. This is the trigger in issue #30636 ("SIGTERM
+    platter Ã¢â‚¬â€ corrupting ``state.db`` with a malformed image. This is the trigger in issue #30636 ("SIGTERM
     during launchd shutdown under high load"), distinct from a plain in-session kill (which the page cache
     survives and SQLite recovers from).
     """
@@ -128,7 +128,7 @@ def _apply_wal_companions(conn: sqlite3.Connection) -> None:
 
 
 def is_sqlite_wal_reset_vulnerable(version_info: Optional[tuple] = None) -> bool:
-    """True when the linked SQLite has the WAL-reset bug (3.7.0–3.51.2; fixed 3.51.3+, backports 3.50.7 /
+    """True when the linked SQLite has the WAL-reset bug (3.7.0Ã¢â‚¬â€œ3.51.2; fixed 3.51.3+, backports 3.50.7 /
     3.44.6). Pre-WAL libraries are safe. https://sqlite.org/wal.html#walresetbug"""
     return _is_sqlite_wal_reset_vulnerable(sqlite3.sqlite_version_info if version_info is None else version_info)
 
@@ -176,10 +176,10 @@ class WalUnsupportedError(sqlite3.OperationalError):
 # Docker Desktop / OrbStack / Podman expose host bind mounts to the guest as ``fuse.virtiofs`` or ``9p``. WAL's
 # -shm file must be coherent shared memory for every opener; across the VM boundary it is not, and under write
 # pressure the failure is SILENT (zero-filled pages), so the reactive ``_WAL_INCOMPAT_MARKERS`` fallback in
-# ``_enable_wal`` never gets a signal — WAL must be refused before the pragma. Port of openclaw/openclaw#120597.
+# ``_enable_wal`` never gets a signal Ã¢â‚¬â€ WAL must be refused before the pragma. Port of openclaw/openclaw#120597.
 # Detection is Linux ``/proc/self/mountinfo`` only (statvfs carries no fstype); elsewhere, or when the table is
 # unreadable, the answer is False and behaviour is unchanged. Nothing else (ext4/btrfs/xfs/zfs/tmpfs/overlay/nfs)
-# is ever flagged here — those keep the existing reactive paths.
+# is ever flagged here Ã¢â‚¬â€ those keep the existing reactive paths.
 _CROSS_VM_FSTYPES = frozenset({"virtiofs", "fuse.virtiofs", "9p", "9p2000", "9p2000.l", "9p2000.u"})
 _cross_vm_fs_cache: Dict[str, bool] = {}  # per DB directory; kanban_db.connect() opens per operation
 _cross_vm_fs_cache_lock = threading.Lock()
@@ -253,15 +253,15 @@ def _verify_configured_delete(actual: str) -> str:
 def apply_wal_with_fallback(conn: sqlite3.Connection, *, db_label: str = "state.db", require_wal: bool = False) -> str:
     """Set ``journal_mode=WAL`` on ``conn``, falling back to DELETE on failure.
 
-    Returns the mode actually set — or, when the read-only mode probe is blocked by a concurrent opener, ``"wal"``
+    Returns the mode actually set Ã¢â‚¬â€ or, when the read-only mode probe is blocked by a concurrent opener, ``"wal"``
     as the assumed mode with nothing touched (``require_wal=True`` raises instead). Shared by :class:`SessionDB`
-    and ``jarvis_cli.kanban_db_connect.connect``. WAL-incompatible filesystems either raise ``OperationalError`` ("locking protocol" / "disk I/O error") or —
-    macOS NFS / SMB / AgentFS — silently refuse and stay in DELETE; either way log ERROR once per process per
+    and ``jarvis_cli.kanban_db_connect.connect``. WAL-incompatible filesystems either raise ``OperationalError`` ("locking protocol" / "disk I/O error") or Ã¢â‚¬â€
+    macOS NFS / SMB / AgentFS Ã¢â‚¬â€ silently refuse and stay in DELETE; either way log ERROR once per process per
     ``db_label`` and fall back. ``require_wal=True`` raises :class:`WalUnsupportedError` instead. WAL-reset-bug
     builds (https://sqlite.org/wal.html#walresetbug) never enable WAL on non-WAL files; an already-WAL DB keeps WAL
     with a warning. Gate deliberately RETAINED: re-measured on the bundled 3.50.4 there is no evidence WAL is safer.
 
-    Invariant on every path: never downgrade to DELETE if the on-disk header reports WAL or cannot be read — other
+    Invariant on every path: never downgrade to DELETE if the on-disk header reports WAL or cannot be read Ã¢â‚¬â€ other
     gateway/cron/worker connections may hold the DB open, and a live downgrade destroys their uncheckpointed
     commits.
 
@@ -269,7 +269,7 @@ def apply_wal_with_fallback(conn: sqlite3.Connection, *, db_label: str = "state.
     mode that corrupts", but that comparison was confounded: the clean WAL result came from SQLite 3.53.1,
     which carries BOTH the WAL-reset fix AND 3.51.0's defenses against close()-broken POSIX locks, so it
     says nothing about 3.50.4. Re-measured on the actually-bundled 3.50.4 with the lock fix in place, WAL
-    and DELETE are both clean (0/3 each) — i.e. there is no evidence that WAL is safer here, and upstream
+    and DELETE are both clean (0/3 each) Ã¢â‚¬â€ i.e. there is no evidence that WAL is safer here, and upstream
     still documents the WAL-reset bug as real through 3.51.2 with serious consequences. Until a fixed
     runtime is delivered, keep new databases out of WAL.
     """
@@ -298,10 +298,10 @@ def apply_wal_with_fallback(conn: sqlite3.Connection, *, db_label: str = "state.
         return _verify_configured_delete(_set_journal_mode_no_wait(conn, "DELETE"))
     if current_mode is None:
         # Probe failed (locked/busy): ownership not provably exclusive, same as the DELETE branch above. A fresh
-        # 0-page DB probes "delete" cleanly, so this is a real file some other connection holds — running WAL-init
+        # 0-page DB probes "delete" cleanly, so this is a real file some other connection holds Ã¢â‚¬â€ running WAL-init
         # would unlink its -wal/-shm sidecars. Touch nothing: the connection inherits whatever mode the header has.
         if require_wal:
-            raise WalUnsupportedError("could not verify the on-disk journal mode (database is locked — possible "
+            raise WalUnsupportedError("could not verify the on-disk journal mode (database is locked Ã¢â‚¬â€ possible "
                                       "concurrent openers); cannot guarantee WAL")
         _log_once("wal_probe_unknown", db_label)
         return "wal"
@@ -341,13 +341,13 @@ def _enable_wal(conn: sqlite3.Connection, db_label: str, require_wal: bool, curr
         _log_wal_fallback_once(db_label, silent_exc)
         return mode or "delete"
     except WalUnsupportedError:
-        raise  # the require_wal silent-refusal raise above — propagate unchanged
+        raise  # the require_wal silent-refusal raise above Ã¢â‚¬â€ propagate unchanged
     except sqlite3.OperationalError as exc:
         msg = str(exc).lower()
         if not any(marker in msg for marker in _WAL_INCOMPAT_MARKERS):
-            raise  # unrelated OperationalError — don't silently swallow
+            raise  # unrelated OperationalError Ã¢â‚¬â€ don't silently swallow
         # ``disk i/o error`` is ambiguous: on ZFS / APFS-CoW it is a deterministic WAL-incompatibility (SHM
-        # corruption under concurrent connection bursts — #55305, #71498), but it can also be a one-shot
+        # corruption under concurrent connection bursts Ã¢â‚¬â€ #55305, #71498), but it can also be a one-shot
         # transient EIO (page-cache pressure, brief lock contention). Treating a transient EIO as a
         # permanent downgrade signal produced the mixed-journal-mode corruption pattern fixed in 5c49cd0ed0
         # (process A downgrades to DELETE while sibling processes set WAL). Disambiguate by retrying the
@@ -369,7 +369,7 @@ def _enable_wal(conn: sqlite3.Connection, db_label: str, require_wal: bool, curr
                 if _mode_from_row(row) == "wal":
                     return _wal_activated()
                 break
-        # Never downgrade if WAL is on disk or the mode cannot be read (probe blocked by a concurrent opener) —
+        # Never downgrade if WAL is on disk or the mode cannot be read (probe blocked by a concurrent opener) Ã¢â‚¬â€
         # ownership is not provably exclusive either way.
         if _on_disk_journal_mode(conn) in ("wal", None):
             raise
@@ -380,8 +380,8 @@ def _enable_wal(conn: sqlite3.Connection, db_label: str, require_wal: bool, curr
             _set_journal_mode_no_wait(conn, "DELETE")
         except sqlite3.OperationalError as delete_exc:
             # Filesystems that reject BOTH pragmas (APFS external SSDs under heavy contention raise
-            # "disk I/O error" on DELETE too). The connection keeps its current mode — typically the
-            # SQLite default DELETE — and stays usable for reads/writes, so propagating would crash
+            # "disk I/O error" on DELETE too). The connection keeps its current mode Ã¢â‚¬â€ typically the
+            # SQLite default DELETE Ã¢â‚¬â€ and stays usable for reads/writes, so propagating would crash
             # every DB-init caller (SessionDB, kanban_db, ResponseStore) for no benefit. Log once
             # per db_label and return the mode actually in effect, read back rather than guessed.
             _log_once("wal_delete_fallback_failed", db_label, exc, delete_exc)
@@ -428,7 +428,7 @@ def _apply_delete_for_wal_reset_bug(conn: sqlite3.Connection, *, db_label: str, 
     """Avoid enabling WAL when the linked SQLite has the WAL-reset bug.
 
     Already-WAL on disk: keep WAL (no live downgrade) and warn. Mode unreadable (probe blocked by a concurrent
-    opener): not provably exclusive — leave it and warn; treating "could not read" as "not WAL" once flipped a live
+    opener): not provably exclusive Ã¢â‚¬â€ leave it and warn; treating "could not read" as "not WAL" once flipped a live
     WAL state.db to DELETE under a writer, destroying its uncheckpointed commits. Otherwise set DELETE without
     waiting out openers and warn; an explicit operator request additionally verifies SQLite accepted DELETE."""
     current = _on_disk_journal_mode(conn)
@@ -481,17 +481,17 @@ def _wal_reset_repair_hint() -> str:
 # Once-per-(process, db_label) log table. Levels are deliberate: falling back to DELETE and an ignored
 # ``journal_mode: delete`` are real losses (ERROR); a non-WAL -> WAL flip is normally desirable (WARNING).
 _WAL_RESET_BUG_ACTIONS = {
-    "indeterminate": ("journal mode could not be verified or exclusively switched (database is locked — possible "
+    "indeterminate": ("journal mode could not be verified or exclusively switched (database is locked Ã¢â‚¬â€ possible "
                       "concurrent openers); leaving the journal mode untouched (no live downgrade under concurrent "
                       "openers)"),
-    "kept_wal": "is already in WAL mode — leaving WAL in place (no live downgrade under concurrent openers)",
+    "kept_wal": "is already in WAL mode Ã¢â‚¬â€ leaving WAL in place (no live downgrade under concurrent openers)",
     "delete": "using journal_mode=DELETE instead of enabling WAL",
 }
 _ONCE_LOGS = {
     "wal_reset_bug": (_wal_reset_bug_warned_lock, "_wal_reset_bug_warned_paths", logging.WARNING,
         # Install-type-aware so the warning never promises a repair path that doesn't exist for git/pip installs.
         "%s: linked SQLite %s (interpreter %s) is vulnerable to the WAL-reset corruption bug "
-        "(https://sqlite.org/wal.html#walresetbug) — %s. Upgrade to SQLite 3.51.3+ (or backports 3.50.7 / 3.44.6); "
+        "(https://sqlite.org/wal.html#walresetbug) Ã¢â‚¬â€ %s. Upgrade to SQLite 3.51.3+ (or backports 3.50.7 / 3.44.6); "
         "%s. See `hermes doctor`. This warning fires once per process per database."),
     "journal_upgrade": (_journal_upgrade_warned_lock, "_journal_upgrade_warned_paths", logging.WARNING,
         # journal_mode is a property of the FILE: switching an existing DB to WAL rewrites its header and outlives
@@ -504,15 +504,15 @@ _ONCE_LOGS = {
         "This message fires once per process per database."),
     "wal_fallback": (_wal_fallback_warned_lock, "_wal_fallback_warned_paths", logging.ERROR,
         # Under kanban dispatcher + workers a DELETE-mode write blocks readers as SQLITE_BUSY.
-        "%s: WAL journal_mode unsupported on this filesystem (%s) — falling back to journal_mode=DELETE (slower "
+        "%s: WAL journal_mode unsupported on this filesystem (%s) Ã¢â‚¬â€ falling back to journal_mode=DELETE (slower "
         "rollback-journal mode; reduces concurrency but works on NFS/SMB/FUSE/ZFS). See "
         "https://www.sqlite.org/wal.html for details. This message fires once per process per database."),
     "wal_delete_fallback_failed": (_wal_delete_fallback_failed_lock, "_wal_delete_fallback_failed_paths", logging.WARNING,
         # Both pragmas rejected (observed on APFS external SSDs under heavy contention): the connection keeps
         # whatever mode it has (typically the SQLite default DELETE) and stays usable for reads/writes, so this
-        # is WARNING, not ERROR — propagating would crash every DB-init caller. Deduped per db_label because
+        # is WARNING, not ERROR Ã¢â‚¬â€ propagating would crash every DB-init caller. Deduped per db_label because
         # kanban_db.connect() runs on every kanban operation.
-        "%s: both WAL and DELETE journal_mode failed (WAL: %s; DELETE: %s) — continuing with the connection's "
+        "%s: both WAL and DELETE journal_mode failed (WAL: %s; DELETE: %s) Ã¢â‚¬â€ continuing with the connection's "
         "current journal mode (reads/writes still work). Typically seen on APFS external SSDs under heavy "
         "contention. This message fires once per process per database."),
     "delete_overridden": (_delete_overridden_warned_lock, "_delete_overridden_warned_paths", logging.ERROR,
@@ -529,7 +529,7 @@ _ONCE_LOGS = {
         "connection still uses). Leaving the file untouched; this connection inherits the on-disk mode. This message fires once per process per database."),
     "cross_vm_fs": (_cross_vm_warned_lock, "_cross_vm_warned_paths", logging.WARNING,
         # The DB keeps working in DELETE mode; the loss is concurrency, so WARNING with the actionable fix.
-        "%s: database directory is on a cross-VM filesystem (virtiofs/9p — typical for Docker Desktop / OrbStack / "
+        "%s: database directory is on a cross-VM filesystem (virtiofs/9p Ã¢â‚¬â€ typical for Docker Desktop / OrbStack / "
         "Podman host bind mounts). SQLite WAL shared-memory is not coherent across the VM boundary and can silently "
         "corrupt the database, so journal_mode=DELETE is used instead. To restore WAL concurrency, move the database "
         "onto a native volume (e.g. a named Docker volume) instead of a host bind mount. This message fires once per "
@@ -537,7 +537,7 @@ _ONCE_LOGS = {
     "cross_vm_fs_existing_wal": (_cross_vm_existing_wal_warned_lock, "_cross_vm_existing_wal_warned_paths", logging.ERROR,
         # ERROR, unlike the fresh-DB refusal: this database IS running WAL on the corrupting filesystem and only the
         # operator can fix it (a live downgrade under other openers would destroy their uncheckpointed commits).
-        "%s: existing WAL-mode database is on a cross-VM filesystem (virtiofs/9p — typical for Docker Desktop / "
+        "%s: existing WAL-mode database is on a cross-VM filesystem (virtiofs/9p Ã¢â‚¬â€ typical for Docker Desktop / "
         "OrbStack / Podman host bind mounts). SQLite WAL shared-memory is not coherent across the VM boundary and "
         "concurrent writers can silently corrupt the database. Hermes does not live-downgrade an on-disk WAL database. "
         "Fix one of two ways: stop every Hermes process using this database and run a one-time offline "
@@ -604,7 +604,7 @@ def _apply_synchronous_pragma(conn: sqlite3.Connection, raw_value: Any, *, db_la
     Kept out of the integer loop in :func:`apply_database_pragmas`: this PRAGMA decides whether a commit is on
     the platter, so an unrecognised value must not fall through to "SQLite default" the way a bad
     ``cache_size`` can. Darwin floor: this runs after :func:`_enforce_macos_synchronous_full`, so a configured
-    ``NORMAL`` would silently undo the btree protection — raising is allowed, lowering is refused out loud."""
+    ``NORMAL`` would silently undo the btree protection Ã¢â‚¬â€ raising is allowed, lowering is refused out loud."""
     if (level := resolve_synchronous_level(raw_value)) is None:
         logger.warning("%s: ignoring unrecognized database.synchronous=%r (expected OFF, NORMAL, FULL, EXTRA, or 0-3)",
                        db_label, raw_value)
