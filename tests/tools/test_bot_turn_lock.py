@@ -9,13 +9,25 @@ process, so threads exercise the true kernel-lock semantics.
 
 from __future__ import annotations
 
-import fcntl
+# fcntl is Unix-only; the turn-lock tests need it. Skip on Windows.
+import sys as _sys
+if _sys.platform == "win32":
+    import pytest as _pytest
+    _pytest.skip("fcntl not available on Windows", allow_module_level=True)
+
+if sys.platform != "win32":
+    import fcntl
 import json
 import os
 import re
 import subprocess
 import threading
 import time
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 import pytest
 
