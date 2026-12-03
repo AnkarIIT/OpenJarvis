@@ -1060,7 +1060,7 @@ def _get_jarvis_home() -> Path:
     this at import or anchor it at the shared default root — either breaks profile isolation.
 
     Cron is per-profile by design (#4707): the in-process ticker runs inside a profile-scoped gateway, so
-    resolving the active HERMES_HOME at call time means a profile's jobs are stored AND executed under that
+    resolving the active JARVIS_HOME at call time means a profile's jobs are stored AND executed under that
     profile's home (its .env, config.yaml, scripts, skills).
     """
     return _jarvis_home or get_jarvis_home()
@@ -3332,7 +3332,7 @@ def _launch_external_cron_worker(job: dict) -> bool:
         worker_env = strip_launch_profile_env(build_subprocess_env(
             scrub_secrets=multiplex_active,
             inherit_profile_home=True,
-            extra={"HERMES_HOME": str(profile_home)},
+            extra={"JARVIS_HOME": str(profile_home)},
         ))
     finally:
         reset_secret_scope(secret_token)
