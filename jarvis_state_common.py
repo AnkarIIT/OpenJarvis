@@ -1,4 +1,4 @@
-"""Shared constants and helpers for the SessionDB family of modules.  Lives outside hermes_state so
+"""Shared constants and helpers for the SessionDB family of modules.  Lives outside jarvis_state so
 the mixin modules can import it without a cycle."""
 
 import contextlib
@@ -23,7 +23,7 @@ TITLE_SOURCE_USER = "user"
 
 # Session preview = head of the first user message (shown when a session has no title).  A /skill invocation
 # embeds the whole skill body, so scaffolded rows take a wider excerpt (whole message under budget, else head +
-# tail where the typed instruction lands) and ``_shape_preview`` recovers ``/work — fix ...`` from it.
+# tail where the typed instruction lands) and ``_shape_preview`` recovers ``/work â€” fix ...`` from it.
 _PREVIEW_HEAD_CHARS = 63
 _PREVIEW_SCAFFOLD_WINDOW = 400
 _PREVIEW_MAX_CHARS = 60
@@ -145,7 +145,7 @@ _PREVIEW_RAW_SUBQUERY_SQL = (f"COALESCE((SELECT {_PREVIEW_RAW_SELECT} FROM messa
     f" WHERE m.session_id = s.id AND m.role = 'user' AND m.content IS NOT NULL AND {_PREVIEW_ELIGIBLE_SQL}"
     f" ORDER BY m.timestamp, m.id LIMIT 1), '') AS _preview_raw")
 
-# ── Session lineage predicates ({a} = sessions alias) ───────────────────────
+# â”€â”€ Session lineage predicates ({a} = sessions alias) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 # /branch child (kept visible, never cascade-deleted): stable marker OR legacy end_reason heuristic.
 _BRANCH_CHILD_SQL = (f"{_sql_json_extract('{a}.model_config', '$._branched_from')} IS NOT NULL"
@@ -185,7 +185,7 @@ _AUTOMATIC_END_REASONS = frozenset(_RECOVERABLE_END_REASONS) | {
 def is_automatic_end_reason(reason) -> bool:
     """True when *reason* is an automatic-cleanup end stamp; compression-liveness sites must call this.
 
-    Single owner of the "accidental vs deliberate end" predicate — every compression-liveness site must call
+    Single owner of the "accidental vs deliberate end" predicate â€” every compression-liveness site must call
     this instead of re-implementing the reason taxonomy (#88197, never-patch-predicates).
     """
     return isinstance(reason, str) and reason in _AUTOMATIC_END_REASONS
@@ -240,7 +240,7 @@ SCHEMA_VERSION = 30
 
 # Auto-maintenance VACUUMs only above this freelist fraction; below it a rewrite costs more I/O than it returns.
 # Auto-maintenance only VACUUMs when at least this fraction of the database file is reclaimable (``PRAGMA
-# freelist_count / PRAGMA page_count``). Below it a full rewrite costs more I/O than it returns — pruning a
+# freelist_count / PRAGMA page_count``). Below it a full rewrite costs more I/O than it returns â€” pruning a
 # handful of small sessions on a dense multi-GB state.db should never rewrite the whole file to reclaim a
 # few MB (#54189). Composes with ``min_vacuum_interval_days``.
 AUTO_VACUUM_MIN_FREELIST_RATIO = 0.25
@@ -265,8 +265,8 @@ FTS_STORAGE_VERSION = 3
 # stores only a bounded prefix of every tool row; tool rows are skipped by
 # default in search, and explicit tool-only search uses a LIKE fallback over
 # the full stored content, so no search capability is lost. The projection
-# below is STABLE — it depends only on the row being written, never on
-# mutable ``state_meta`` markers — which is what keeps the external-content
+# below is STABLE â€” it depends only on the row being written, never on
+# mutable ``state_meta`` markers â€” which is what keeps the external-content
 # integrity checker and the trigger 'delete'/'update' commands in agreement
 # with the stored index forever.
 FTS_TOOL_CONTENT_PREFIX_CHARS = 8_192
@@ -486,7 +486,7 @@ CREATE TABLE IF NOT EXISTS gateway_hygiene_state (
 -- These rows are deliberately NEVER garbage-collected, including when every
 -- session row for the peer is gone. Collecting one resets that peer to "no
 -- generation", so its next boundary writes generation = 1 again and re-issues
--- a gwk_ scope a retired conversation already used — exactly the ABA this
+-- a gwk_ scope a retired conversation already used â€” exactly the ABA this
 -- table exists to close. Do not add it to delete_session()'s cascade or to any
 -- prune sweep. One (TEXT, TEXT, INTEGER) row per routing peer is the intended,
 -- bounded cost.
@@ -677,13 +677,13 @@ CREATE INDEX IF NOT EXISTS idx_sessions_effective_activity
 """
 
 
-# ── Deferred FTS rebuild bookkeeping (schema v23) ──
+# â”€â”€ Deferred FTS rebuild bookkeeping (schema v23) â”€â”€
 # While a background index rebuild is pending, two state_meta keys define
 # which message rows are currently IN the FTS indexes:
 #
-#   fts_rebuild_high_water  H — MAX(messages.id) at the moment the old
+#   fts_rebuild_high_water  H â€” MAX(messages.id) at the moment the old
 #                                indexes were dropped
-#   fts_rebuild_progress    P — highest id the chunked backfill has indexed
+#   fts_rebuild_progress    P â€” highest id the chunked backfill has indexed
 #
 # A row is indexed iff  id <= P  (backfilled)  OR  id > H  (inserted after
 # the drop; ids are AUTOINCREMENT so new rows are always > H and the insert
@@ -703,8 +703,8 @@ CREATE INDEX IF NOT EXISTS idx_sessions_effective_activity
 # commands disagree with the stored tokens and corrupt the index (the
 # recurring fts5 checksum-mismatch drift: the projection used to depend on a
 # moving state_meta high-water key). The view/trigger/backfill all share the
-# one expression in `_fts_indexed_content_sql` — a fixed per-row function
-# with no marker lookups — so the boundary can never move again.
+# one expression in `_fts_indexed_content_sql` â€” a fixed per-row function
+# with no marker lookups â€” so the boundary can never move again.
 FTS_SQL = f"""
 -- Stable projection the base word index reads and writes through: the view
 -- computes EXACTLY what the triggers/backfill insert, so 'rebuild' and the
@@ -908,12 +908,12 @@ FTS_STALE_KEY = "fts_stale"
 FTS_REBUILD_DEFERRAL_KEY = "fts_rebuild_deferral"
 
 
-# ── Legacy (v22 / inline-content) FTS DDL ──────────────────────────────
+# â”€â”€ Legacy (v22 / inline-content) FTS DDL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Used ONLY to keep an existing pre-v23 install's search working and its
 # triggers repairable UNTIL the user opts into `hermes db optimize`. This is
 # the exact inline shape v11..v22 shipped: each virtual table stores its own
 # copy of ``content || tool_name || tool_calls`` and the trigram table indexes
-# every row (including role='tool'). We never CREATE these on a fresh install —
+# every row (including role='tool'). We never CREATE these on a fresh install â€”
 # fresh installs are born on the v23 external-content schema above. These
 # constants exist so a legacy DB is never accidentally handed the v23 DDL
 # (which would create the external-content trigram source VIEW and leave the
@@ -978,45 +978,45 @@ END;
 """
 
 # Cross-process full-FTS-rebuild admission (single authority).  Several processes share one state.db and a
-# structural rebuild (FTS5 'rebuild' or `_recover_stale_fts`'s drop/recreate) must run in ONE at a time —
+# structural rebuild (FTS5 'rebuild' or `_recover_stale_fts`'s drop/recreate) must run in ONE at a time â€”
 # concurrent rebuilds corrupted state.db in production.  Gates `rebuild_fts()`, `_rebuild_fts_indexes()`,
 # `_recover_stale_fts()`; the chunked backfill (`fts_rebuild_step`) is deliberately NOT routed through it (it
-# claims progress under SQLite transaction authority).  Mirrors `hermes_state_repair._cross_process_repair_lock`:
+# claims progress under SQLite transaction authority).  Mirrors `jarvis_state_repair._cross_process_repair_lock`:
 # portable (msvcrt/flock), bounded wait, FAIL CLOSED; orphaned-fd holders (see `_acquire_db_flock`) are broken
 # only when provably dead, indeterminate liveness defers.  `<db>.fts_rebuild.lock` is distinct from
 # `<db>.repair.lock` (offline schema surgery, minutes in VACUUM).  Lives here: mixins cannot import jarvis_state.
 
-# ── Cross-process full-FTS-rebuild admission (single authority) ────────────── Several independent Hermes
+# â”€â”€ Cross-process full-FTS-rebuild admission (single authority) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Several independent Hermes
 # processes routinely share one state.db (gateway service, the Desktop app's `hermes serve` backend,
-# interactive CLI sessions, the TUI slash worker). A full structural FTS rebuild — the FTS5 'rebuild'
-# command or the drop/recreate script in `_recover_stale_fts` — must only ever run in ONE of them at a time:
+# interactive CLI sessions, the TUI slash worker). A full structural FTS rebuild â€” the FTS5 'rebuild'
+# command or the drop/recreate script in `_recover_stale_fts` â€” must only ever run in ONE of them at a time:
 # two concurrent rebuilds collide on write and have structurally corrupted state.db in production (PR
 # #93200; the 2026-08-15 / 2026-08-23 incidents and issues #89293 / #90950). This is the single admission
 # authority for every full structural rebuild entry point: `SessionSearchMixin.rebuild_fts()`,
 # `SessionSchemaMixin._rebuild_fts_indexes()` (via `_init_schema`), and
 # `SessionSchemaMixin._recover_stale_fts()`. The chunked deferred backfill (`fts_rebuild_step`) is
-# deliberately NOT routed through it — it claims progress under `_execute_write`'s SQLite transaction
-# authority and is intentionally multi-process. Semantics mirror `hermes_state_repair._cross_process_repair_lock`
+# deliberately NOT routed through it â€” it claims progress under `_execute_write`'s SQLite transaction
+# authority and is intentionally multi-process. Semantics mirror `jarvis_state_repair._cross_process_repair_lock`
 # (the schema- surgery authority): portable (msvcrt on Windows, flock elsewhere), bounded wait, and FAIL
-# CLOSED — a caller that cannot acquire the lock must NOT rebuild. The kernel drops both lock types when the
-# holder dies — UNLESS a forked child inherited the lock fd (flock rides the open file description, which
+# CLOSED â€” a caller that cannot acquire the lock must NOT rebuild. The kernel drops both lock types when the
+# holder dies â€” UNLESS a forked child inherited the lock fd (flock rides the open file description, which
 # fork() duplicates), in which case the orphaned descriptor holds the lock forever (issue #100108).
 # `_acquire_db_flock` therefore records the holder's pid + start time under the lock and, when the recorded
 # holder is provably dead, breaks the orphaned lock by unlinking and retaking it on a fresh inode;
-# indeterminate liveness still defers. It lives here (not hermes_state) because the search/schema mixins
+# indeterminate liveness still defers. It lives here (not jarvis_state) because the search/schema mixins
 # cannot import jarvis_state (cycle). The lock file is `<db>.fts_rebuild.lock`, distinct from
 # `<db>.repair.lock`: schema surgery runs on an EXCLUSIVE offline connection and can legitimately take
 # minutes in VACUUM, while runtime rebuilds run on live connections. The timeout is sized for a full
 # 'rebuild' of both indexes on a large DB.
-logger = logging.getLogger("hermes_state")
+logger = logging.getLogger("jarvis_state")
 
 _FTS_REBUILD_LOCK_TIMEOUT_SECONDS = 120.0
 _FTS_REBUILD_LOCK_POLL_SECONDS = 0.1
 _IS_WINDOWS = sys.platform == "win32"
-# Post-break re-acquire budget: the fresh inode is contended only by live processes — never the full timeout.
+# Post-break re-acquire budget: the fresh inode is contended only by live processes â€” never the full timeout.
 _LOCK_BREAK_REACQUIRE_SECONDS = 5.0
 
-# "Another process holds the lock": flock → EWOULDBLOCK/EAGAIN, msvcrt.locking → EACCES (EDEADLK when its retry
+# "Another process holds the lock": flock â†’ EWOULDBLOCK/EAGAIN, msvcrt.locking â†’ EACCES (EDEADLK when its retry
 # gives up).  Anything else (ESTALE, ENOTSUP, ENOLCK, EIO) is a persistent failure polling cannot fix.
 _LOCK_CONTENTION_ERRNOS = {errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK, errno.EDEADLK}
 
@@ -1028,7 +1028,7 @@ def is_advisory_lock_contention(exc: BaseException) -> bool:
 
 def _proc_start_ticks(pid: int):
     """Kernel start time of *pid* (field 22 of ``/proc/<pid>/stat``; with the PID it identifies a process
-    uniquely).  None off Linux or on any failure — callers must treat None as unknowable and FAIL CLOSED."""
+    uniquely).  None off Linux or on any failure â€” callers must treat None as unknowable and FAIL CLOSED."""
     try:
         # comm (field 2) may contain spaces/parens; split after the LAST ')'.
         with open(f"/proc/{pid}/stat", "rb") as fh:
@@ -1063,7 +1063,7 @@ def _write_lock_holder_record(handle) -> None:
     from a live wedged one.
 
     Written under the flock so contenders that time out can tell an orphaned-fd holder (recorded process
-    dead, flock inherited by a forked child — issue #100108) from a live wedged holder.
+    dead, flock inherited by a forked child â€” issue #100108) from a live wedged holder.
     """
     record = {"pid": os.getpid(), "start_ticks": _proc_start_ticks(os.getpid()), "acquired_at": time.time()}
     _rewrite_lock_file(handle, json.dumps(record, sort_keys=True).encode("utf-8"))
@@ -1088,7 +1088,7 @@ def _lock_holder_provably_dead(record) -> bool:
     except ProcessLookupError:
         return True
     except OSError:
-        return False  # PermissionError et al.: PID exists (or unknowable) — closed
+        return False  # PermissionError et al.: PID exists (or unknowable) â€” closed
     recorded_ticks = record.get("start_ticks")
     if recorded_ticks is None:
         return False
@@ -1106,7 +1106,7 @@ def _acquire_db_flock(lock_path, handle, timeout_seconds, poll_seconds, descript
     acquire verifies its inode still names *lock_path*, so a racer on a dead inode retries.
 
     A holder that forks (multiprocessing worker, daemonized helper) and then dies leaves the flock held by a
-    child that will never release it — the kernel's holder-death release never triggers, and every contender
+    child that will never release it â€” the kernel's holder-death release never triggers, and every contender
     defers forever. Indeterminate liveness always defers (fail closed). See #100108.
     """
     import fcntl
@@ -1117,7 +1117,7 @@ def _acquire_db_flock(lock_path, handle, timeout_seconds, poll_seconds, descript
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except (BlockingIOError, OSError) as exc:
             if not is_advisory_lock_contention(exc):
-                logger.warning("Could not acquire %s %s (%s) — deferring rather than "
+                logger.warning("Could not acquire %s %s (%s) â€” deferring rather than "
                                "waiting out the %.0fs holder timeout on a non-contention error.",
                                description, lock_path, exc, timeout_seconds)
                 return None, handle
@@ -1129,7 +1129,7 @@ def _acquire_db_flock(lock_path, handle, timeout_seconds, poll_seconds, descript
             record = _read_lock_holder_record(handle)
             if not _lock_holder_provably_dead(record):
                 return False, handle
-            logger.warning("%s %s is held by an orphaned file descriptor (recorded holder pid %s is dead — a "
+            logger.warning("%s %s is held by an orphaned file descriptor (recorded holder pid %s is dead â€” a "
                            "forked child inherited the lock fd); breaking the stale lock and retaking it on a "
                            "fresh file.", description, lock_path, (record or {}).get("pid"))
             try:
@@ -1137,7 +1137,7 @@ def _acquire_db_flock(lock_path, handle, timeout_seconds, poll_seconds, descript
                 handle.close()
                 handle = open(lock_path, "a+b")
             except OSError as exc:
-                logger.warning("Could not break stale %s %s (%s) — deferring.", description, lock_path, exc)
+                logger.warning("Could not break stale %s %s (%s) â€” deferring.", description, lock_path, exc)
                 return False, handle
             broke_lock = True
             deadline = time.monotonic() + _LOCK_BREAK_REACQUIRE_SECONDS
@@ -1182,7 +1182,7 @@ def _acquire_msvcrt_lock(lock_path, handle, timeout):
             return True
         except (BlockingIOError, OSError) as exc:
             if not is_advisory_lock_contention(exc):
-                logger.warning("Could not acquire FTS rebuild lock %s (%s) — deferring on a non-contention error.",
+                logger.warning("Could not acquire FTS rebuild lock %s (%s) â€” deferring on a non-contention error.",
                                lock_path, exc)
                 return None
             if time.monotonic() >= deadline:
@@ -1206,9 +1206,9 @@ def fts_rebuild_admission(db_path, *, timeout_seconds=None):
         handle = open(lock_path, "a+b")
     except OSError as exc:
         # Fail closed like a timed-out acquire: an unopenable lock file means the FS is out of
-        # space/inodes/descriptors and a sibling that opened earlier may still be rebuilding — yielding True
+        # space/inodes/descriptors and a sibling that opened earlier may still be rebuilding â€” yielding True
         # gave every process on a full disk a concurrent rebuild.  Deferring is free: the breadcrumb retries.
-        logger.warning("Could not open FTS rebuild lock %s (%s) — deferring this rebuild "
+        logger.warning("Could not open FTS rebuild lock %s (%s) â€” deferring this rebuild "
                        "rather than running it without cross-process authority.", lock_path, exc)
         yield False
         return
@@ -1226,11 +1226,11 @@ def fts_rebuild_admission(db_path, *, timeout_seconds=None):
             record = None if _IS_WINDOWS else _read_lock_holder_record(handle)
             if timeout <= 0:
                 # Non-blocking probe from an in-process retry: keep it quiet.
-                logger.info("FTS rebuild lock %s is busy — deferring this retry "
+                logger.info("FTS rebuild lock %s is busy â€” deferring this retry "
                             "(the stale-FTS breadcrumb keeps it retryable). Recorded holder: %s.",
                             lock_path, _describe_lock_holder(record))
             else:
-                logger.warning("FTS rebuild lock %s held by another process for more than %.0fs — deferring "
+                logger.warning("FTS rebuild lock %s held by another process for more than %.0fs â€” deferring "
                                "this rebuild to avoid racing the holder (the stale-FTS breadcrumb keeps it "
                                "retryable). Recorded holder: %s.", lock_path, timeout, _describe_lock_holder(record))
         yield acquired
