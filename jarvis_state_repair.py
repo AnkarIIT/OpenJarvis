@@ -1,6 +1,6 @@
 """state.db repair, backup and writability preflight (split from jarvis_state).
 
-Patchable helpers are looked up as module globals at call time, so tests patch ``hermes_state_repair.<name>``.
+Patchable helpers are looked up as module globals at call time, so tests patch ``jarvis_state_repair.<name>``.
 """
 
 from __future__ import annotations
@@ -28,20 +28,20 @@ from jarvis_state_common import (
     is_advisory_lock_contention,
 )
 
-# Log-record parity with the origin module (caplog tests pin "hermes_state").
-logger = logging.getLogger("hermes_state")
+# Log-record parity with the origin module (caplog tests pin "jarvis_state").
+logger = logging.getLogger("jarvis_state")
 
 _REPAIR_LOCK_POLL_SECONDS = 0.1
 # Snapshot copies are data transfer, not locking: bounded separately at 10 MiB/s (historical two-minute floor).
 _REPAIR_SNAPSHOT_MIN_THROUGHPUT_BYTES_PER_SECOND = 10 * 1024 * 1024
-# ── Repair-loop bounding + dead-backup hygiene (#86747) ───────────────────── ``_claim_repair_attempt``
+# Ã¢â€â‚¬Ã¢â€â‚¬ Repair-loop bounding + dead-backup hygiene (#86747) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ ``_claim_repair_attempt``
 # above is an in-memory set: it bounds the loop only WITHIN one process. A corruption class the strategies
 # cannot heal (b-tree page damage) failed repair on EVERY process start, and each pass took a fresh ~900MB
-# forensic backup — 105 attempts / 89GB of identical dead copies in the reporting install. Two persistent
+# forensic backup Ã¢â‚¬â€ 105 attempts / 89GB of identical dead copies in the reporting install. Two persistent
 # bounds fix the class: * a sidecar attempt ledger (``<db>.repair-attempts.json``) that refuses further
 # surgery after ``_MAX_PERSISTENT_REPAIR_ATTEMPTS`` failures on the SAME damaged file (fingerprint = size +
 # a bounded content sample; any successful repair or replacement changes it and resets the count); * backup
-# dedupe + a retention cap in ``_backup_db_file`` — an identical damaged file is never copied twice, and
+# dedupe + a retention cap in ``_backup_db_file`` Ã¢â‚¬â€ an identical damaged file is never copied twice, and
 # only the newest ``_MAX_MALFORMED_BACKUPS`` forensic copies are kept.
 _MAX_PERSISTENT_REPAIR_ATTEMPTS = 3
 _MAX_MALFORMED_BACKUPS = 3
@@ -50,8 +50,8 @@ _MAX_MALFORMED_BACKUPS = 3
 _DB_SIDECAR_SUFFIXES = ("-wal", "-shm", "-journal")
 # Head/tail bytes sampled by ``_db_fingerprint``: changes on any real repair/truncation/restore, O(1) on a multi-GB file.
 _FINGERPRINT_SAMPLE_BYTES = 65536
-# Header ranges that move on ordinary commits, not on repair — file change counter (24-27), version-valid-for
-# (92-95) — masked out of the sample. A malformed-SCHEMA DB still accepts writes and DELETE mode writes the main
+# Header ranges that move on ordinary commits, not on repair Ã¢â‚¬â€ file change counter (24-27), version-valid-for
+# (92-95) Ã¢â‚¬â€ masked out of the sample. A malformed-SCHEMA DB still accepts writes and DELETE mode writes the main
 # file directly, so without the mask any live write re-keys the ledger and the repair budget resets to 1
 # forever. The page-1 sqlite_master b-tree (repair identity) sits after byte 100.
 _FINGERPRINT_VOLATILE_HEADER_RANGES = ((24, 28), (92, 96))
@@ -110,7 +110,7 @@ def _open_lock_file(db_path: Path, suffix: str, what: str, tail: str):
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         return lock_path, lock_path.open("a+b")
     except OSError as exc:
-        logger.warning(f"Could not open state.db {what} lock %s (%s) — {tail}", lock_path, exc)
+        logger.warning(f"Could not open state.db {what} lock %s (%s) Ã¢â‚¬â€ {tail}", lock_path, exc)
         return lock_path, None
 
 
@@ -152,7 +152,7 @@ def _acquire_repair_lock_windows(lock_path: Path, handle, timeout: float):
             return True
         except (BlockingIOError, OSError) as exc:
             if not is_advisory_lock_contention(exc):
-                logger.warning("Could not acquire state.db repair lock %s (%s) — skipping schema surgery on a "
+                logger.warning("Could not acquire state.db repair lock %s (%s) Ã¢â‚¬â€ skipping schema surgery on a "
                                "non-contention error.", lock_path, exc)
                 return None
             if time.monotonic() >= deadline:
@@ -192,7 +192,7 @@ def _cross_process_repair_lock(db_path: Path):
         if acquired is None:
             acquired = False  # non-contention failure already logged with its errno
         elif not acquired:
-            logger.warning("state.db repair lock %s held by another process for more than %.0fs — skipping schema "
+            logger.warning("state.db repair lock %s held by another process for more than %.0fs Ã¢â‚¬â€ skipping schema "
                            "surgery in this process to avoid racing the repairer. Recorded holder: %s.",
                            lock_path, _REPAIR_LOCK_TIMEOUT_SECONDS,
                            _describe_lock_holder(None if _IS_WINDOWS else _read_lock_holder_record(handle)))
@@ -303,7 +303,7 @@ def _repair_snapshot_timeout_seconds(source_path: Path) -> float:
 def _repair_failure_consumes_attempt(exc: BaseException) -> bool:
     """Whether a pre-strategy SQLite failure proves deterministic corruption.
 
-    Lock contention, timeouts, disk-full and I/O failures are environmental — a retry may succeed, so they
+    Lock contention, timeouts, disk-full and I/O failures are environmental Ã¢â‚¬â€ a retry may succeed, so they
     must not burn the repair ledger. Only SQLite's corruption/image result codes prove deterministic damage."""
     if not isinstance(exc, sqlite3.DatabaseError):
         return False
@@ -345,10 +345,10 @@ def _backup_content_identity(db_path: Path) -> "Optional[str]":
 
     A DIFFERENT relation from :func:`_db_fingerprint` (never conflate them): the fingerprint answers "same
     repair epoch?" from head+tail only, and a live writer can commit into an *interior* page while preserving
-    size and both 64 KiB slices — reusing a backup on that basis hands the operator a snapshot predating real
+    size and both 64 KiB slices Ã¢â‚¬â€ reusing a backup on that basis hands the operator a snapshot predating real
     user data. A forensic copy must claim byte identity, so this digests the ENTIRE main file plus every
     present sidecar (the WAL can hold uncheckpointed frames). ``None`` when a live connection makes the read
-    unsafe (:func:`_read_offline`) — the caller then takes a fresh backup, never a false reuse.
+    unsafe (:func:`_read_offline`) Ã¢â‚¬â€ the caller then takes a fresh backup, never a false reuse.
 
     See #87409.
     """
@@ -396,7 +396,7 @@ def _persistent_repair_exhausted_error(db_path: Path) -> str:
     carry the profile selector: a bare ``jarvis`` follows ``active_profile`` (#105887)."""
     from jarvis_constants import profile_cli_selector
     profile_arg = profile_cli_selector()
-    return (f"automatic repair has already failed {_MAX_PERSISTENT_REPAIR_ATTEMPTS} times on this exact file — the "
+    return (f"automatic repair has already failed {_MAX_PERSISTENT_REPAIR_ATTEMPTS} times on this exact file Ã¢â‚¬â€ the "
             f"corruption is beyond the schema/FTS repair strategies (likely b-tree page damage). Manual recovery "
             f"required: restore a backup, or salvage with `jarvis {profile_arg}sessions recover --source {db_path} "
             f"--inspect-only`, then (if it reports recoverable) `jarvis {profile_arg}sessions recover --source {db_path} "
@@ -409,7 +409,7 @@ def _record_repair_outcome(db_path: Path, *, repaired: bool, fingerprint: "Optio
     """Update the persistent attempt ledger after a repair pass. Never raises.
 
     Keys on the post-attempt fingerprint (what the NEXT exhaustion probe sees). If a live connection makes it
-    unavailable, keep the recorded key and still increment — dropping the pass lets a peer reset the budget
+    unavailable, keep the recorded key and still increment Ã¢â‚¬â€ dropping the pass lets a peer reset the budget
     every time. Never write a differently shaped key."""
     ledger_path = _repair_ledger_path(db_path)
     try:
@@ -456,7 +456,7 @@ def _publish_backup_bundle(db_path: Path, staging: Path, backup_path: Path) -> N
     """Copy DB + sidecars to *staging* names, then rename each into place.
 
     ORDER MATTERS: the main DB name is the bundle's commit marker (what ``_existing_malformed_backups``
-    counts), so sidecars publish FIRST and the main DB LAST — a failure partway never leaves a countable
+    counts), so sidecars publish FIRST and the main DB LAST Ã¢â‚¬â€ a failure partway never leaves a countable
     backup over a missing sidecar. On failure, staging files AND anything promoted are removed."""
     main = (db_path, staging, backup_path)
     sidecars = [(sidecar, staging.with_name(staging.name + suffix), backup_path.with_name(backup_path.name + suffix))
@@ -481,11 +481,11 @@ def _backup_db_file(db_path: Path) -> "Tuple[Optional[Path], Optional[str]]":
     Raw bytes on purpose: the DB won't open cleanly, so preserve them exactly for forensics. Returns ``(backup_path,
     None)`` or ``(None, reason)``; repair treats a refused backup as a HARD STOP because the bundle is the recovery
     path when every strategy fails. Refuses while a connection to this DB is live in the process: the raw read would
-    ``close()`` a descriptor and cancel that connection's POSIX advisory locks (``jarvis_cli.sqlite_safe_read``) —
+    ``close()`` a descriptor and cancel that connection's POSIX advisory locks (``jarvis_cli.sqlite_safe_read``) Ã¢â‚¬â€
     real case: one SessionDB enters repair while the gateway holds others.
 
     Dedupe: reuse the newest backup when byte-identical to the current recovery image (``_backup_content_identity``
-    — NOT mtime, NOT ``_db_fingerprint``); a repair loop once re-copied the same bytes on every restart. Staging
+    Ã¢â‚¬â€ NOT mtime, NOT ``_db_fingerprint``); a repair loop once re-copied the same bytes on every restart. Staging
     names live OUTSIDE the ``.malformed-backup-`` prefix: inside it they count as a backup, sort NEWEST (prune kept
     partials, deleted intact copies) and dedupe could return one with no real forensic copy on disk.
 
@@ -541,7 +541,7 @@ def preflight_db_writability(db_path: Path, *, db_label: str = "state.db") -> No
     surfaces as an opaque "attempt to write a readonly database" inside ``_init_schema``, and the obvious wrong
     "fix" (deleting the ``-wal``) loses committed transactions. ``chmod u+rw`` repair only inside the Hermes home
     tree (Hermes owns those files; ``chmod`` fails on files the user doesn't own, bounding the repair exactly);
-    otherwise fail fast naming the file and command. Never deletes/truncates a WAL sidecar — once writable, the
+    otherwise fail fast naming the file and command. Never deletes/truncates a WAL sidecar Ã¢â‚¬â€ once writable, the
     normal open checkpoints it. ``:memory:``/``file:`` skipped. Shared with ``kanban_db``.
 
     Port of Kilo-Org/kilocode#12508's startup preflight. This preflight:
@@ -565,7 +565,7 @@ def preflight_db_writability(db_path: Path, *, db_label: str = "state.db") -> No
         if in_scope and os.access(p, os.R_OK | os.W_OK):
             logger.info("%s preflight: repaired read-only %s (chmod u+rw%s)", db_label, p, x)
             continue
-        wal_note = (" Do NOT delete the -wal file — it contains committed data that "
+        wal_note = (" Do NOT delete the -wal file Ã¢â‚¬â€ it contains committed data that "
                     "will be merged into the database once it is writable." if p.name.endswith("-wal") else "")
         raise sqlite3.OperationalError(
             f"{db_label} is not writable: {'directory' if is_dir else 'file'} {p} is read-only for this user. Hermes "
@@ -577,7 +577,7 @@ def _connect_repair_durable(db_path: Path, *, timeout: float = 5.0) -> sqlite3.C
     """``sqlite3.connect`` for the repair/probe paths, with macOS write barriers.
 
     These paths bypass ``SessionDB``/:func:`apply_wal_with_fallback`, so they inherited ``synchronous=NORMAL`` and
-    no ``checkpoint_fullfsync`` — on Darwin an interrupted ``REINDEX``/``VACUUM``/``writable_schema`` rewrite leaves
+    no ``checkpoint_fullfsync`` Ã¢â‚¬â€ on Darwin an interrupted ``REINDEX``/``VACUUM``/``writable_schema`` rewrite leaves
     half-written b-tree pages. Autocommit (``isolation_level=None``): DDL and ``VACUUM`` are illegal inside an
     implicit transaction. Barriers are best-effort: on a malformed schema even ``PRAGMA synchronous=FULL`` raises,
     so whole-file rewrites call :func:`_reapply_durability_barriers` once the schema parses again.
@@ -585,7 +585,7 @@ def _connect_repair_durable(db_path: Path, *, timeout: float = 5.0) -> sqlite3.C
     Tracked (:func:`jarvis_cli.sqlite_safe_read.connect_tracked`) because repair connections hold the
     strongest locks in the process (``locking_mode=EXCLUSIVE``, ``BEGIN IMMEDIATE``); an untracked fd let
     the byte-level probes ``open()``/``close()`` the live file, which cancels every POSIX advisory lock this
-    process holds on it (sqlite.org/howtocorrupt §2.2) and lets an external writer commit mid-repair (#63386).
+    process holds on it (sqlite.org/howtocorrupt Ã‚Â§2.2) and lets an external writer commit mid-repair (#63386).
     """
     from jarvis_cli.sqlite_safe_read import connect_tracked
 
@@ -608,7 +608,7 @@ def _reapply_durability_barriers(conn: sqlite3.Connection) -> bool:
         _apply_macos_checkpoint_barrier(conn)
         _enforce_macos_synchronous_full(conn)
         return True
-    except Exception:  # schema still unparseable, or anything else — pragmas cannot be set yet
+    except Exception:  # schema still unparseable, or anything else Ã¢â‚¬â€ pragmas cannot be set yet
         return False
 
 
@@ -647,7 +647,7 @@ def _open_exclusive(db_path: Path, begin: str) -> sqlite3.Connection:
 
 @contextlib.contextmanager
 def _exclusive_repair_db_guard(db_path: Path):
-    """Yield ``(conn, None)`` — one live connection that excludes writers for repair surgery — or ``(None,
+    """Yield ``(conn, None)`` Ã¢â‚¬â€ one live connection that excludes writers for repair surgery Ã¢â‚¬â€ or ``(None,
     exc)`` when exclusion could not be taken.
 
     ``locking_mode=EXCLUSIVE`` retains file-level exclusion after the short ``BEGIN EXCLUSIVE`` is rolled
@@ -757,14 +757,14 @@ def _db_opens_cleanly(db_path: Path) -> Optional[str]:
     """Probe a DB on a fresh connection. Returns None if healthy, else a reason.
 
     Runs the first statement that trips the malformed-schema parse (``PRAGMA journal_mode``),
-    ``integrity_check``, a ``sessions`` read, FTS5 MATCH probes and a rolled-back ``messages`` write — so FTS5
+    ``integrity_check``, a ``sessions`` read, FTS5 MATCH probes and a rolled-back ``messages`` write Ã¢â‚¬â€ so FTS5
     index corruption (reads and ``integrity_check`` pass, every ``INSERT INTO messages`` fails through the FTS
     triggers) is reported as unhealthy.
 
     See #50502.
     """
     from jarvis_state import SessionDB, load_fts5_cjk_extension
-    # ── Strategy 0.5: rebuild stale B-tree indexes (#63386) ── PRAGMA integrity_check can report "wrong #
+    # Ã¢â€â‚¬Ã¢â€â‚¬ Strategy 0.5: rebuild stale B-tree indexes (#63386) Ã¢â€â‚¬Ã¢â€â‚¬ PRAGMA integrity_check can report "wrong #
     # of entries in index" when a B-tree index (e.g. idx_sessions_handoff_state) falls out of sync with its
     # base table. REINDEX rewrites the index b-tree from the canonical table rows using the existing index
     # definition, fixing the mismatch without touching data or FTS schema.
@@ -819,7 +819,7 @@ def _db_opens_cleanly(db_path: Path) -> Optional[str]:
                 # IntegrityError is a DatabaseError sibling of OperationalError, not a child: catching only the
                 # latter let the trigram-segment collision report "healthy".
                 # Missing messages/sessions tables = brand new file mid-init, not corruption. "no such tokenizer":
-                # this process lacks the cjk extension the DB's index needs — capability gap; a tokenizer-less
+                # this process lacks the cjk extension the DB's index needs Ã¢â‚¬â€ capability gap; a tokenizer-less
                 # SessionDB drops the triggers itself.
                 if _schema_not_built(exc) or "no such tokenizer: cjk_unicode61" in str(exc).lower():
                     return None
@@ -835,9 +835,9 @@ def _db_opens_cleanly(db_path: Path) -> Optional[str]:
 def _live_writer_holds_db(db_path: Path) -> bool:
     """True when another process (or a connection outside this call) still holds ``db_path``.
 
-    The foreign-holder scan (``hermes_state_holders``) is the authority: any other process with the DB or a
+    The foreign-holder scan (``jarvis_state_holders``) is the authority: any other process with the DB or a
     WAL sidecar open, a deleted WAL generation, or an unknown/uninspectable holder fails CLOSED. The SQLite
-    probe (``locking_mode=EXCLUSIVE`` + ``BEGIN IMMEDIATE``) is only an additional positive signal — it cannot
+    probe (``locking_mode=EXCLUSIVE`` + ``BEGIN IMMEDIATE``) is only an additional positive signal Ã¢â‚¬â€ it cannot
     see a ``journal_mode=DELETE`` reader and cannot run on a malformed file, which is why the scan comes first."""
     import jarvis_state_holders as _state_holders
     return _state_holders.live_writer_holds_db(db_path, connect_repair_durable=_connect_repair_durable)
@@ -878,8 +878,8 @@ def repair_state_db_schema(db_path: Path, *, backup: bool = True) -> Dict[str, A
     # Cross-restart cap: the in-memory claim bounds one process, but unhealable b-tree damage used to re-run
     # surgery + a fresh backup on EVERY restart.
     # Cross-restart attempt cap (#86747): the in-memory claim bounds one process, but a corruption class the
-    # strategies below cannot heal (b-tree page damage) previously re-ran the whole surgery — and took a
-    # fresh multi-hundred-MB forensic backup — on EVERY restart, forever. After
+    # strategies below cannot heal (b-tree page damage) previously re-ran the whole surgery Ã¢â‚¬â€ and took a
+    # fresh multi-hundred-MB forensic backup Ã¢â‚¬â€ on EVERY restart, forever. After
     # _MAX_PERSISTENT_REPAIR_ATTEMPTS failures against the same damaged file, stop retrying and surface a
     # terminal, actionable error.
     if _persistent_repair_attempts_exhausted(db_path):
@@ -901,7 +901,7 @@ def repair_state_db_schema(db_path: Path, *, backup: bool = True) -> Dict[str, A
         # this process waited.
         if _persistent_repair_attempts_exhausted(db_path):
             _repair_skip(report, "skipped", _persistent_repair_exhausted_error(db_path))
-        # WAL-holder preflight: fail closed for active readers before a backup is taken. Not the race defence — the
+        # WAL-holder preflight: fail closed for active readers before a backup is taken. Not the race defence Ã¢â‚¬â€ the
         # exclusive guard in the locked routine excludes writers through promotion and sees DELETE-mode readers too.
         elif _live_writer_holds_db(db_path):
             _repair_skip(report, "skipped", "a live writer still holds state.db; skipped schema surgery to avoid tearing "
@@ -926,7 +926,7 @@ def repair_state_db_schema(db_path: Path, *, backup: bool = True) -> Dict[str, A
 
 def _probe_journal_mode_for_repair(db_path: Path) -> Optional[str]:
     """Best-effort journal-mode probe: ``wal``/``delete``, or ``None`` when the file cannot be opened or
-    probed (malformed header, concurrent opener's locks — both expected on the repair path); callers then
+    probed (malformed header, concurrent opener's locks Ã¢â‚¬â€ both expected on the repair path); callers then
     fall back to ``database.journal_mode``."""
     from jarvis_state_wal import _on_disk_journal_mode
     try:
@@ -941,7 +941,7 @@ def _restore_journal_mode_after_repair(db_path: Path, before_mode: Optional[str]
 
     ``conn`` must be the exclusive repair guard connection when called from the repair path: opening a fresh
     connection AFTER the guard released let a writer still holding the unlinked old ``-wal`` inode coexist with
-    a brand-new ``state.db-wal`` — two generations of one store. The reopen is the hazard, not the mode.
+    a brand-new ``state.db-wal`` Ã¢â‚¬â€ two generations of one store. The reopen is the hazard, not the mode.
 
     A rebuilt file comes back in the default (delete) mode; without this a corruption event silently moves a
     WAL store out of WAL (the open-time WAL-reset gate never sees a flip made inside repair). Routed through
@@ -979,7 +979,7 @@ def _repair_state_db_schema_locked(
     Strategies run on a SCRATCH COPY, copied back through SQLite's transactional backup API only once proven to open
     cleanly, so a failed repair cannot modify or lose committed data (a WAL checkpoint of committed frames on guard
     release is not a repair mutation). WHY not in place: the final strategy ends in ``VACUUM``, which rebuilds the
-    file from the schema SQLite can still parse — when the damage IS in the schema b-tree (the ``malformed database
+    file from the schema SQLite can still parse Ã¢â‚¬â€ when the damage IS in the schema b-tree (the ``malformed database
     schema ()`` class) every table hanging off the unreadable part is silently dropped, the probe still reports
     malformed, and repair returned ``repaired=False`` having destroyed what it was asked to save.
 
@@ -1067,7 +1067,7 @@ def _unlink_db_triple(path: Path) -> Optional[str]:
     return "; ".join(failures) or None
 
 
-# ── Repair strategies, least destructive first (each mutates its connection's DB) ──
+# Ã¢â€â‚¬Ã¢â€â‚¬ Repair strategies, least destructive first (each mutates its connection's DB) Ã¢â€â‚¬Ã¢â€â‚¬
 
 def _edit_sqlite_master(conn: sqlite3.Connection, edit) -> None:
     """Run *edit* under ``writable_schema=ON``; bump the schema cookie when it
@@ -1118,7 +1118,7 @@ def _strategy_drop_fts_vacuum(conn: sqlite3.Connection) -> None:
     destructive one, and why strategies run on a scratch copy: on a damaged
     schema b-tree VACUUM silently drops every table hanging off the unreadable part."""
     _edit_sqlite_master(conn, lambda: conn.execute("DELETE FROM sqlite_master WHERE name LIKE 'messages_fts%'") or True)
-    # The schema parses now, so the barriers can stick — VACUUM rewrites the whole file.
+    # The schema parses now, so the barriers can stick Ã¢â‚¬â€ VACUUM rewrites the whole file.
     _reapply_durability_barriers(conn)
     conn.execute("VACUUM")
 
@@ -1139,7 +1139,7 @@ _REPAIR_STRATEGIES = (
 
 
 def _run_repair_strategies(db_path: Path, report: Dict[str, Any]) -> Dict[str, Any]:
-    """Escalating repair attempts, applied to *db_path* IN PLACE — only ever a scratch copy nothing else holds open,
+    """Escalating repair attempts, applied to *db_path* IN PLACE Ã¢â‚¬â€ only ever a scratch copy nothing else holds open,
     never the user's database. The "could not recover" log lives in the caller so it names the user's database."""
 
     for name, body, success_msg, failure_msg in _REPAIR_STRATEGIES:
