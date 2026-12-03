@@ -15,8 +15,8 @@ from jarvis_state_common import (
     _BOUNDARY_END_REASONS, _COMPRESSION_LOCK_ROW_SQL as _LOCK_ROW_SQL, _ENDED_ROW_SQL, _ended_by_compression,
     _RESET_CHILD_SQL, _sql_json_extract, _sql_session_last_active, is_automatic_end_reason)
 
-# Log-record parity with the origin module (caplog tests pin "hermes_state").
-logger = logging.getLogger("hermes_state")
+# Log-record parity with the origin module (caplog tests pin "jarvis_state").
+logger = logging.getLogger("jarvis_state")
 
 _COOLDOWN_ROW_SQL = (
     "SELECT compression_failure_cooldown_until, compression_failure_error FROM sessions WHERE id = ?"
@@ -185,14 +185,14 @@ class SessionCompressionMixin:
                     return False
             updated = conn.execute(
                 # A parent stamped ended by AUTOMATIC cleanup (tui_shutdown, ws_disconnect, orphan reap,
-                # idle/LRU evict) while a live agent is publishing its rotation is stale by construction —
+                # idle/LRU evict) while a live agent is publishing its rotation is stale by construction Ã¢â‚¬â€
                 # this writer holds the compression lease and is actively continuing the conversation the
                 # stamp claims is over. Left in place it wedges rotation forever: every attempt aborts here,
                 # nothing clears the stamp, and each attempt's pre-publish flush re-grows the parent until
-                # the provider rejects the request (#88197: 303 unique messages → 2,611 rows → HTTP 400).
+                # the provider rejects the request (#88197: 303 unique messages Ã¢â€ â€™ 2,611 rows Ã¢â€ â€™ HTTP 400).
                 # Clear it in this same transaction and proceed; the closure UPDATE below re-stamps the
                 # parent with its true boundary (end_reason='compression'). Deliberate boundaries
-                # (compression, session_reset, explicit close) still fail closed — those mean another path
+                # (compression, session_reset, explicit close) still fail closed Ã¢â‚¬â€ those mean another path
                 # owns lineage.
                 "UPDATE sessions SET ended_at = NULL, end_reason = NULL "
                 "WHERE id = ? AND ended_at IS NOT NULL AND end_reason = 'compression'",
@@ -235,7 +235,7 @@ class SessionCompressionMixin:
         """Atomically close a parent and publish its durable compression child: closure, child row, and
         handoff commit in one transaction, so readers see the live parent or a complete child, never an
         ended parent with a missing/empty child. *watermark* (parent's ``get_active_message_watermark`` at compression start): parent rows with ``id
-        > watermark`` — appends landed during the slow summary — are column-cloned into the child AFTER the
+        > watermark`` Ã¢â‚¬â€ appends landed during the slow summary Ã¢â‚¬â€ are column-cloned into the child AFTER the
         handoff. *watermark_ceiling* bounds the clone: the rotation path flushes its OWN transcript to the
         parent just before publishing and those rows are already in the handoff, so only ``(watermark,
         watermark_ceiling]`` is foreign tail (``None`` = unbounded). *require_lease_refresh* +
@@ -270,7 +270,7 @@ class SessionCompressionMixin:
                 raise RuntimeError(f"Compression parent not found: {parent_session_id}")
             if parent["ended_at"] is not None:
                 # An AUTOMATIC end stamp (tui_shutdown, ws_disconnect, orphan reap, idle/LRU
-                # evict) is stale by construction — this lease holder is still continuing the
+                # evict) is stale by construction Ã¢â‚¬â€ this lease holder is still continuing the
                 # conversation, and left alone it wedges rotation forever. Clear it; the closure
                 # UPDATE below re-stamps end_reason='compression'. Deliberate boundaries fail closed.
                 if not is_automatic_end_reason(parent["end_reason"]):
@@ -348,7 +348,7 @@ class SessionCompressionMixin:
         """Restore and verify an exact cooldown-row snapshot. Unlike record/clear this
         rollback API propagates write and verification failures: cancellation must not be
         reported mutation-free when compensation failed. The tolerated exception is a
-        session row that vanished mid-attempt — before or after the compensating write —
+        session row that vanished mid-attempt Ã¢â‚¬â€ before or after the compensating write Ã¢â‚¬â€
         since its cooldown died with it and there is nothing left to restore (#106271)."""
         if not snapshot.get("session_exists", False):
             if self.get_compression_failure_cooldown_row(session_id).get("session_exists", False):
@@ -404,7 +404,7 @@ class SessionCompressionMixin:
             self._write_session_column("compression_fallback_streak", session_id, max(0, int(streak)))
 
     def get_compression_ineffective_count(self, session_id: str) -> int:
-        """Persisted ineffective-compaction strike count — the durable half of the built-in
+        """Persisted ineffective-compaction strike count Ã¢â‚¬â€ the durable half of the built-in
         compressor's anti-thrash guard, so a fresh compressor bound to a resumed session
         inherits an armed/tripped guard across restarts."""
         return self._read_session_number("compression_ineffective_count", session_id, int, 0)
@@ -437,7 +437,7 @@ class SessionCompressionMixin:
     def refresh_compression_lock(self, session_id: str, holder: str, ttl_seconds: float = 300.0) -> bool:
         """Extend the compression lock lease if ``holder`` still owns it. Ownership is decided by ``holder``
         alone, deliberately NOT ``expires_at``: a live owner whose refresher stalled past its TTL must be
-        able to revive its still-unclaimed row, otherwise it keeps compressing with no lease — the window in
+        able to revive its still-unclaimed row, otherwise it keeps compressing with no lease Ã¢â‚¬â€ the window in
         which a competing path can fork the lineage. It cannot resurrect a lock someone else took: SQLite
         serialises writes, so the reclaim (DELETE-expired + INSERT OR IGNORE) never interleaves with this
         UPDATE."""
@@ -473,7 +473,7 @@ class SessionCompressionMixin:
                                session_id, reclaimed_holder)
             return bool(acquired)
         except sqlite3.Error as exc:
-            # False makes the caller skip compression — safe when the lock subsystem is broken.
+            # False makes the caller skip compression Ã¢â‚¬â€ safe when the lock subsystem is broken.
             logger.warning("try_acquire_compression_lock(%s) failed: %s", session_id, exc)
             return False
 
