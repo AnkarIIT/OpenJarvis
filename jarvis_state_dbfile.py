@@ -1,10 +1,10 @@
-"""state.db file-level health helpers, split out of ``hermes_state.py``.
+"""state.db file-level health helpers, split out of ``jarvis_state.py``.
 
 Header probes (application_id / zeroed-file detection), deleted-WAL-sidecar
 holder scans, quarantine of zeroed databases, ``collect_state_db_stats`` and
-holder-process classification.  Helpers that hermes_state itself imports and
-calls (``_connect_tracked_db`` & co) are looked up lazily from ``hermes_state`` at
-call time, so tests that monkeypatch ``hermes_state.<name>`` keep intercepting.
+holder-process classification.  Helpers that jarvis_state itself imports and
+calls (``_connect_tracked_db`` & co) are looked up lazily from ``jarvis_state`` at
+call time, so tests that monkeypatch ``jarvis_state.<name>`` keep intercepting.
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ from jarvis_state_common import (
     FTS_REBUILD_DEFERRAL_KEY, stat_db_file_identity as _stat_db_file_identity
 )
 
-# Log-record parity with the origin module (caplog tests pin "hermes_state").
-logger = logging.getLogger("hermes_state")
+# Log-record parity with the origin module (caplog tests pin "jarvis_state").
+logger = logging.getLogger("jarvis_state")
 
 
 def _prepare_connection_retirement():
@@ -61,13 +61,13 @@ def _prepare_connection_retirement():
 
 
 # _read_sqlite_application_id runs on EVERY write (_raise_if_db_replaced) against the LIVE
-# state.db.  A bare open()/read()/close() there is the howtocorrupt §2.2 bug: close() cancels
+# state.db.  A bare open()/read()/close() there is the howtocorrupt Ã‚Â§2.2 bug: close() cancels
 # every POSIX advisory lock this process holds on the file, dropping the writer's WAL-mode DMS
 # shared lock (see jarvis_cli/sqlite_safe_read.py) so another process can treat this writer as
 # dead and rerun WAL-index recovery underneath it.  So the probe preads through a per-path fd
 # cached for the life of the process (opening never cancels locks).  When the path is re-pointed
 # at a new inode (the very replacement this probe detects) the stale fd is RETIRED, never closed
-# — closing it would cancel the live connection's locks.  Replacements are rare and halt writes.
+# Ã¢â‚¬â€ closing it would cancel the live connection's locks.  Replacements are rare and halt writes.
 _HEADER_PROBE_LOCK = threading.Lock()
 _HEADER_PROBE_FDS: "dict[str, tuple[int, int, int]]" = {}  # key -> (fd, dev, ino)
 _RETIRED_HEADER_PROBE_FDS: "list[int]" = []  # intentionally never closed
@@ -157,19 +157,19 @@ def _fd_is_truly_unlinked(fd_path: str, watched_path: str) -> bool:
 
     The suffix alone is not proof: on OpenZFS a live, still-linked file whose dentry was
     unhashed is reported as deleted while it is still the very same inode the watched path
-    names. Conversely ``st_nlink == 0`` is not proof of the opposite — a stale generation can
+    names. Conversely ``st_nlink == 0`` is not proof of the opposite Ã¢â‚¬â€ a stale generation can
     keep a surviving hard link (a backup, an operator copy) after the watched path itself is
     removed or replaced, leaving ``st_nlink >= 1`` on a truly orphaned inode. So compare
     identity, not link count: only an exact ``(st_dev, st_ino)`` match between the fd and the
     CURRENT watched path proves they are the same live file. A mismatch, or a watched path
     that cannot be stat'd at all, means the fd holds a generation the watched path no longer
-    names — the guard keeps failing closed."""
+    names Ã¢â‚¬â€ the guard keeps failing closed."""
     try:
         fd_stat = os.stat(fd_path)
     except OSError as exc:
         # ENOENT: the descriptor was closed after /proc was read. ESRCH: the whole
         # process exited mid-scan. Neither can keep a retired generation alive, so
-        # do not turn this scan race into a refusal (mirrors hermes_state_holders).
+        # do not turn this scan race into a refusal (mirrors jarvis_state_holders).
         if exc.errno in (errno.ENOENT, errno.ESRCH):
             return False
         return True
@@ -192,14 +192,14 @@ def _iter_proc_fd_targets():
                 yield int(pid_str), os.readlink(fd_path), fd_path
 
 
-# ── macOS fd enumeration (libproc) ──────────────────────────────────────────────────────────────
+# Ã¢â€â‚¬Ã¢â€â‚¬ macOS fd enumeration (libproc) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 #
 # macOS has no ``/proc`` and never reports a `` (deleted)`` suffix, but libproc can still describe
 # ANOTHER process's descriptors: ``proc_listpids`` names the processes, ``proc_pidinfo
 # (PROC_PIDLISTFDS)`` lists one process's fds, and ``proc_pidfdinfo(PROC_PIDFDVNODEPATHINFO)``
 # returns, for a vnode fd, its ``(st_dev, st_ino)`` together with the vnode's last pathname.  Both
 # survive unlink (the path keeps its last name, ``st_nlink`` drops to 0), for same-user processes
-# without elevation — which is the darwin counterpart of the Linux readlink leg, and the reason
+# without elevation Ã¢â‚¬â€ which is the darwin counterpart of the Linux readlink leg, and the reason
 # ``psutil.Process.open_files()`` cannot stand in for it (it hides unlinked descriptors).  The
 # identity judgement is shared (:func:`_identity_is_truly_unlinked`); only its source differs.
 _DARWIN_ALL_PIDS = 1
@@ -349,7 +349,7 @@ def refuse_deleted_wal_generation(db_path) -> None:
     raise DeletedWalGenerationError(_DELETED_WAL_GENERATION_MSG)
 
 
-# ── Retired WAL generation capture ──────────────────────────────────────────────────────────────
+# Ã¢â€â‚¬Ã¢â€â‚¬ Retired WAL generation capture Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 #
 # When a writer's -wal/-shm generation is deleted or replaced underneath it, the frames committed only in
 # that WAL survive exactly as long as this process keeps the unlinked inode open. The quarantine (#105670)
@@ -439,7 +439,7 @@ def _copy_range(read: Callable[[int, int], Optional[bytes]], dest: Path, *, size
     if offset != size:
         part.unlink(missing_ok=True)
         raise RetiredGenerationCaptureError(
-            f"short read copying {dest.name}: {offset} of {size} bytes — the retired generation "
+            f"short read copying {dest.name}: {offset} of {size} bytes Ã¢â‚¬â€ the retired generation "
             "is NOT fully captured; the handle stays open for a retry"
         )
     os.replace(part, dest)
@@ -560,7 +560,7 @@ def _connect_tracked_db(path, tracking_path=None, **kwargs):
     """``sqlite3.connect`` that registers the open fd so byte-level probes of a live file are
     refused (an ``open()``/``close()`` would cancel every POSIX lock, even a running VACUUM's
     EXCLUSIVE).  The ONLY tolerated fallback is the helper being absent (scaffold/embed installs
-    without jarvis_cli); a real connection failure must propagate — a silent untracked retry
+    without jarvis_cli); a real connection failure must propagate Ã¢â‚¬â€ a silent untracked retry
     would disable the guard for that connection."""
     try:
         from jarvis_cli.sqlite_safe_read import connect_tracked
@@ -568,13 +568,13 @@ def _connect_tracked_db(path, tracking_path=None, **kwargs):
         logger.debug("jarvis_cli.sqlite_safe_read unavailable; opening %s untracked "
                      "(byte-probe guard inactive in this install)", path)
         return sqlite3.connect(str(path), **kwargs)
-    # Open through THIS module's sqlite3.connect so tests patching hermes_state.sqlite3.connect keep control.
+    # Open through THIS module's sqlite3.connect so tests patching jarvis_state.sqlite3.connect keep control.
     return connect_tracked(path, tracking_path=tracking_path, connect_fn=sqlite3.connect, **kwargs)
 
 
 def _preopen_header(path: Path, probe_bytes: int, force: bool) -> Optional[bytes]:
     """First ``probe_bytes`` of *path* read WITHOUT opening a SQLite connection, or None when the probe
-    must not run: special files (a FIFO would block), unreadable paths, or — unless ``force`` — a path
+    must not run: special files (a FIFO would block), unreadable paths, or Ã¢â‚¬â€ unless ``force`` Ã¢â‚¬â€ a path
     this process already has a connection to (``close()`` cancels every POSIX lock, even a running
     VACUUM's EXCLUSIVE; see #97568).  ``force=True`` only for offline files (quarantined copies, snapshots)."""
     try:
@@ -688,7 +688,7 @@ def quarantine_invalid_state_db(path: Path, *, already_locked: bool = False) -> 
         return _do_quarantine()
     with quarantine_cross_process_lock(path) as acquired:
         if not acquired:
-            logger.error("quarantine lock for %s not acquired within 5s — refusing to "
+            logger.error("quarantine lock for %s not acquired within 5s Ã¢â‚¬â€ refusing to "
                          "quarantine without the cross-process lock. The invalid file "
                          "is left in place. If sessions fail to load, run `hermes sessions recover "
                          "--source <state.db> --inspect-only`, or restore a snapshot with "
@@ -702,7 +702,7 @@ def collect_state_db_stats(db_path: Path) -> Dict[str, Any]:
     """Best-effort, strictly read-only stats snapshot of a state.db file: ``mode=ro`` with a short
     timeout so it can run against a *live* database without taking a write lock.  Every field is
     collected independently (a failed pragma/SELECT yields ``None`` for it); never raises.
-    Deliberately does NOT instantiate :class:`SessionDB` — its constructor runs DDL.
+    Deliberately does NOT instantiate :class:`SessionDB` Ã¢â‚¬â€ its constructor runs DDL.
     ``wal_size_bytes`` is 0 when the sidecar is absent; ``fts_storage_version`` None means the
     legacy inline layout; ``fts_rebuild_deferral`` is the durable blocked-repair diagnostic."""
     from jarvis_state import _connect_tracked_db
@@ -748,13 +748,13 @@ def collect_state_db_stats(db_path: Path) -> Dict[str, Any]:
         stats["messages"] = _int("SELECT COUNT(*) FROM messages")
         stats["sessions"] = _int("SELECT COUNT(*) FROM sessions")
         # FTS table presence via sqlite_master (never SELECTs from the
-        # virtual tables themselves — a corrupt index must not fail stats).
+        # virtual tables themselves Ã¢â‚¬â€ a corrupt index must not fail stats).
         with contextlib.suppress(Exception):
             names = {row[0] for row in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?)",
                 _FTS_TABLE_NAMES).fetchall()}
             stats["fts_tables"] = {t: (t in names) for t in _FTS_TABLE_NAMES}
-        # Raw state_meta reads — cheap, and independent of SessionDB.
+        # Raw state_meta reads Ã¢â‚¬â€ cheap, and independent of SessionDB.
         stats["fts_storage_version"] = _meta_int("fts_storage_version")
         stats["fts_rebuild_high_water"] = high_water = _meta_int("fts_rebuild_high_water")
         stats["fts_rebuild_progress"] = progress = _meta_int("fts_rebuild_progress")
