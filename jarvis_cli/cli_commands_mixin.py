@@ -1598,6 +1598,79 @@ class CLICommandsMixin:
             _set_active(arg)
             print(f"(^_^)b {pet.display_name} is out — it'll pop in shortly.")
 
+
+def _handle_voice_command(self, cmd: str):
+        """Handle /voice [on|off|status] — always-on 24*7 voice companion.
+
+        Starts the PetLoop: listens via microphone, transcribes with faster-whisper,
+        asks the agent for a reply, converts to speech via TTS, and plays it aloud.
+        Runs as a background service so the main REPL continues.
+        """
+        import threading
+
+        arg = _command_arg(cmd)
+        low = arg.lower() if arg else ""
+
+        from tools.pet_loop import PetLoop
+
+        if low in ("", "on", "start", "start"):
+            # Check if already running
+            from jarvis_cli.cli_state import get_pet_loop
+            existing = get_pet_loop()
+            if existing and existing.running:
+                print("(^_^)b Pet is already running.")
+                return
+
+            # Create and start the loop
+            loop = PetLoop(
+                record_seconds=8.0,
+                speech_timeout=60.0,
+                tts_config={
+                    "provider": os.environ.get("PET_TTS", "edge"),
+                    "voice": os.environ.get("PET_VOICE", "en-US-SteffanDivineNeural"),
+                },
+            )
+            from jarvis_cli.cli_state import set_pet_loop
+            set_pet_loop(loop)
+            loop.start()
+            print("(^_^)b Voice companion started. It will listen and reply by voice.")
+            print("    Press Ctrl+C to stop (from another terminal or /voice off).")
+
+        elif low == "off":
+            from jarvis_cli.cli_state import get_pet_loop, set_pet_loop
+            loop = get_pet_loop()
+            if loop and loop.running:
+                loop.stop()
+                set_pet_loop(None)
+                print("(-_-)zzZ Voice companion stopped.")
+            else:
+                print("(-_-)zzZ Voice companion is not running.")
+
+        elif low == "status":
+            from jarvis_cli.cli_state import get_pet_loop
+            loop = get_pet_loop()
+            if loop and loop.running:
+                print("(^_^)b Voice companion is running (24/7).")
+                print(f"    Speaking: {_get_speaker_mode()}")
+            else:
+                print("(-_-)zzZ Voice companion is not running.")
+
+        else:
+            print(f"(o_o) Usage: /voice [on|off|status]  (e.g. /voice on)")
+
+
+def _get_speaker_mode():
+    """Return speaker/volume mode from config."""
+    import os
+    import yaml
+    home = os.environ.get("JARVIS_HOME", str(Path.home() / ".jarvis"))
+    config_path = os.path.join(home, "config.yaml")
+    if os.path.exists(config_path):
+        with open(config_path, "r") as f:
+            config = yaml.safe_load(f) or {}
+        return config.get("audio", {}).get("speaker", "on")
+    return "on"
+
     def _handle_hatch_command(self, cmd: str):
         """Generate ("hatch") a new petdex pet from a description: base look, one animation row
         per state, spritesheet, then adopt. Progress streams inline (~a minute of image calls).
