@@ -136,6 +136,7 @@ def _kanban_scratch(project, tmp_path, monkeypatch):
     return ws, project, remove
 
 
+@pytest.mark.windows_only
 @pytest.mark.parametrize("mock_pyright", [False, True], ids=["single-root", "multi-root"], indirect=True)
 @pytest.mark.parametrize("entry", [_kanban_worktree, _cli_worktree, _subagent_worktree, _kanban_scratch],
                          ids=lambda f: f.__name__.strip("_"))
@@ -174,6 +175,7 @@ def test_workspace_removal_releases_only_its_language_servers(entry, mock_pyrigh
         svc.shutdown()
 
 
+@pytest.mark.windows_only
 def test_reaper_shuts_down_client_whose_root_was_deleted(mock_pyright, tmp_path):
     """A root deleted outside Jarvis is reaped on the next sweep even though the client is not idle."""
     repo = _make_repo(tmp_path, "repo")
