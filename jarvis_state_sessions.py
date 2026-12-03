@@ -21,8 +21,8 @@ from jarvis_state_common import (
     _SQL_IN_CHUNK, _id_chunks, _placeholders as _session_ids_placeholders,
 )
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "jarvis_state" logger name.
+logger = logging.getLogger("jarvis_state")
 
 
 def workspace_key(row: Dict[str, Any]) -> Optional[str]:
@@ -35,8 +35,8 @@ def _delegate_from_json(col: str = "model_config") -> str:
     return _sql_json_extract(col, "$._delegate_from")
 
 
-# _merge_model_config_json's "no such row" result — distinct from the legal None
-# ("merged config is empty → store NULL").
+# _merge_model_config_json's "no such row" result Ã¢â‚¬â€ distinct from the legal None
+# ("merged config is empty Ã¢â€ â€™ store NULL").
 _MODEL_CONFIG_ROW_MISSING = object()
 
 
@@ -106,7 +106,7 @@ def _session_filter_where(
     # stable markers plus legacy-compatible parent metadata. Branch sessions are identified two ways, OR'd
     # for robustness: 1. A stable ``_branched_from`` marker in model_config, written by /branch at creation
     # time. This survives the parent being reopened and re-ended with a different end_reason (e.g.
-    # tui_shutdown overwriting 'branched'), which otherwise hides the branch — see issue #20856. 2. The
+    # tui_shutdown overwriting 'branched'), which otherwise hides the branch Ã¢â‚¬â€ see issue #20856. 2. The
     # legacy heuristic (parent ended with 'branched' before the child started), covering branch sessions
     # created before the marker existed.
     include_sources = [source] if source else list(sources or [])
@@ -134,8 +134,8 @@ def _collect_delegate_child_ids(conn, parent_ids: List[str]) -> List[str]:
     seeds = {sid for sid in parent_ids if sid}
     # Seed visited with the parents: a marker chain can loop back onto a parent,
     # which would then be collected as its own descendant. Never return parents.
-    # A delegation marker chain can loop back onto a parent — a cycle, or a parent that is also another
-    # parent's delegate child when several ids are deleted at once — and without this guard that parent
+    # A delegation marker chain can loop back onto a parent Ã¢â‚¬â€ a cycle, or a parent that is also another
+    # parent's delegate child when several ids are deleted at once Ã¢â‚¬â€ and without this guard that parent
     # would be collected as one of its own descendants and cascade-deleted along with all of its messages.
     # Callers delete the parents separately, so parents must never appear in the returned child set.
     # (#49148)
@@ -171,8 +171,8 @@ def _delete_delegate_children(conn, parent_ids: List[str]) -> List[str]:
 # Lifecycle statuses surfaced by session pickers; classified from the final
 # message row ONLY so it stays O(1) per session.
 # Sessions that are not human conversations (kanban workers, third-party tool integrations, finite one-shot
-# runs): every human picker — TUI/Desktop session lists, ``/sessions`` in the CLI, ``sessions list`` in the
-# console — excludes them. A deny-list, so new interactive platforms surface automatically.
+# runs): every human picker Ã¢â‚¬â€ TUI/Desktop session lists, ``/sessions`` in the CLI, ``sessions list`` in the
+# console Ã¢â‚¬â€ excludes them. A deny-list, so new interactive platforms surface automatically.
 INTERNAL_LISTING_SOURCES = ("kanban", "tool", "oneshot")
 
 SESSION_STATUS_COMPLETE = "complete"
@@ -185,7 +185,7 @@ _ERROR_FINISH_REASONS = frozenset({"error", "agent_error", "content_filter"})
 
 
 def classify_session_status(role: Optional[str], has_tool_calls: bool, finish_reason: Optional[str]) -> str:
-    """Error finish → ``error``; assistant with pending tool_calls or a trailing user/tool row →
+    """Error finish Ã¢â€ â€™ ``error``; assistant with pending tool_calls or a trailing user/tool row Ã¢â€ â€™
     ``interrupted``; otherwise ``complete`` (benign default: pickers must not alarm on unknown shapes)."""
     if (finish_reason or "").strip().lower() in _ERROR_FINISH_REASONS:
         return SESSION_STATUS_ERROR
@@ -195,10 +195,10 @@ def classify_session_status(role: Optional[str], has_tool_calls: bool, finish_re
     return SESSION_STATUS_COMPLETE
 
 
-# Parent→child profile_name inheritance fence: keyless rows inherit freely; two
+# ParentÃ¢â€ â€™child profile_name inheritance fence: keyless rows inherit freely; two
 # ``agent:<ns>:...`` keyed rows must agree on the namespace.
 # ``agent:<ns>:...`` gateway keys encode the profile namespace; a keyless row (CLI / subagent lineage)
-# carries none and inherits freely. Two keyed rows must agree on ``agent:<ns>:`` — a default child
+# carries none and inherits freely. Two keyed rows must agree on ``agent:<ns>:`` Ã¢â‚¬â€ a default child
 # (``agent:main:``) forked from a sibling profile's row must not be durably mislabelled as that profile's.
 # See #88381.
 _SAME_KEY_NAMESPACE_SQL = (
@@ -255,9 +255,9 @@ class SessionSessionsMixin:
     """Session rows: create/inherit, lifecycle flags, model_config, listing, deletion."""
 
     def _own_profile_name(self) -> Optional[str]:
-        """The profile owning THIS store, from ``db_path`` alone (``<root>/state.db`` → default,
-        ``<root>/profiles/<name>/state.db`` → name): a gateway serving a NON-launch profile opens that
-        profile's store. None outside the profile tree — NULL beats a fabricated owner."""
+        """The profile owning THIS store, from ``db_path`` alone (``<root>/state.db`` Ã¢â€ â€™ default,
+        ``<root>/profiles/<name>/state.db`` Ã¢â€ â€™ name): a gateway serving a NON-launch profile opens that
+        profile's store. None outside the profile tree Ã¢â‚¬â€ NULL beats a fabricated owner."""
         try:
             from jarvis_constants import get_default_jarvis_root
             root = get_default_jarvis_root().resolve()
@@ -289,7 +289,7 @@ class SessionSessionsMixin:
         transport_profile: Optional[str] = None,
     ) -> None:
         """Upsert a session row, never overwriting what an earlier writer set (the gateway creates a
-        bare row before create_session carries the real model/prompt) — the one exception is the
+        bare row before create_session carries the real model/prompt) Ã¢â‚¬â€ the one exception is the
         token-accounting guard's placeholder ``source='unknown'``, which a later writer's real surface
         replaces (#111999): once minted, that placeholder otherwise labelled a real session anonymous
         for life, because this upsert is the only writer that could correct it. chat_id/thread_id scope gateway
@@ -302,20 +302,20 @@ class SessionSessionsMixin:
         session historically didn't propagate these fields themselves (e.g. the compression-fork path), so a
         lineage could silently lose its working directory and drop out of the project sidebar every time it
         forked (#64709), or lose its owning profile and be aggregated as "default" every time it rotated or
-        branched (the cross-profile session-jump bug). This only fills NULLs — an explicit value on the
+        branched (the cross-profile session-jump bug). This only fills NULLs Ã¢â‚¬â€ an explicit value on the
         child is never overwritten. For compression forks specifically (parent ended with
         ``end_reason='compression'``), the gateway origin columns
         (``user_id``/``session_key``/``chat_id``/``chat_type``/
         ``thread_id``/``display_name``/``origin_json``) are inherited too, so a crash before the gateway
         re-records the peer can't strand the child without a recoverable routing mapping (#59527).
         When the caller passes no ``profile_name`` at all, the row is stamped with THIS store's own profile
-        (:meth:`_own_profile_name`) instead of NULL. Every ``state.db`` belongs to exactly one profile — the
-        same single-match contract :meth:`backfill_null_session_profiles` relies on — so the stamp is
+        (:meth:`_own_profile_name`) instead of NULL. Every ``state.db`` belongs to exactly one profile Ã¢â‚¬â€ the
+        same single-match contract :meth:`backfill_null_session_profiles` relies on Ã¢â‚¬â€ so the stamp is
         derivation, not a guess. Rows minted NULL after that one-shot #94724 backfill ran stayed NULL
         forever, and profile-keyed consumers (desktop sidebar scope matching, ``@session:<profile>/<id>``
         deep links, the fail-closed owner ladder) treat NULL as unowned: the session vanishes from the
         sidebar even though its transcript is intact (#99222). Stores outside the profile tree (explicit
-        ``db_path`` in tests, ad-hoc copies) derive nothing and keep NULL — never guess.
+        ``db_path`` in tests, ad-hoc copies) derive nothing and keep NULL Ã¢â‚¬â€ never guess.
         """
         if not (profile_name or "").strip():
             profile_name = self._own_profile_name()
@@ -406,7 +406,7 @@ class SessionSessionsMixin:
         user_id: Optional[str] = None,
     ) -> Optional[str]:
         """Most recent live session_id for source + chat_id (+ thread_id). With ``user_id`` exact sender
-        matches win; several distinct users and no match → None (never another participant's session)."""
+        matches win; several distinct users and no match Ã¢â€ â€™ None (never another participant's session)."""
         if not platform or chat_id in (None, ""):
             return None
         query = """
@@ -499,7 +499,7 @@ class SessionSessionsMixin:
             return False
         now = time.time()
         # /new and policy auto-resets promote rather than end_session, so the
-        # generation advances here too — same transaction, only when written.
+        # generation advances here too Ã¢â‚¬â€ same transaction, only when written.
         try:
             return bool(self._execute_write(lambda conn: self._end_and_bump(
                 conn, "UPDATE sessions SET ended_at = ?, end_reason = ? WHERE id = ? AND (ended_at IS NULL "
@@ -631,7 +631,7 @@ class SessionSessionsMixin:
         self, session_id: str, model_config_json: str, model: Optional[str] = None,
     ) -> None:
         """Update model_config and (COALESCE) optionally model."""
-        self.flush_token_counts()  # barrier against queued token deltas — see update_session_model
+        self.flush_token_counts()  # barrier against queued token deltas Ã¢â‚¬â€ see update_session_model
         self._write_sql(
             "UPDATE sessions SET model_config = ?, model = COALESCE(?, model) WHERE id = ?",
             (model_config_json, model, session_id),
@@ -698,7 +698,7 @@ class SessionSessionsMixin:
     ):
         """SELECT + tolerant-parse + merge ``patch`` into model_config (the one place that keeps
         ``_branched_from``/``_delegate_from`` alive); ``None`` deletes a key. Returns serialized JSON
-        (``None`` when empty) or ``_MODEL_CONFIG_ROW_MISSING`` (``on_missing="raise"`` → ValueError)."""
+        (``None`` when empty) or ``_MODEL_CONFIG_ROW_MISSING`` (``on_missing="raise"`` Ã¢â€ â€™ ValueError)."""
         row = conn.execute("SELECT model_config FROM sessions WHERE id = ?", (session_id,)).fetchone()
         if row is None:
             if on_missing == "raise":
@@ -807,7 +807,7 @@ class SessionSessionsMixin:
         Sessions created before the durable-ownership work (#95407 lineage) carry ``profile_name = NULL``.
         On single-backend installs that was harmless, but once a Desktop registers a second connection the
         fail-closed owner ladder (which is correct for new sessions) can no longer route those rows anywhere
-        — every pre-campaign session becomes unresumable after upgrade (#94724, field report).
+        Ã¢â‚¬â€ every pre-campaign session becomes unresumable after upgrade (#94724, field report).
         """
         stamp = (profile_name or "").strip()
         if not stamp:
@@ -871,7 +871,7 @@ class SessionSessionsMixin:
         reaper (``ws_orphan_reap``) or older agent cleanup (``agent_close``) archived: those ends are
         accidents, not user intent, so the identity-scoped canonical chat must survive them (#92687).
         Sessions archived with no end_reason or an explicit boundary reason (user archived deliberately,
-        ``session_reset``, …) are left untouched — returns ``False`` for those, ``True`` only when the row
+        ``session_reset``, Ã¢â‚¬Â¦) are left untouched Ã¢â‚¬â€ returns ``False`` for those, ``True`` only when the row
         was archived for a recoverable reason and is now un-archived (whole compression lineage, via
         :meth:`set_session_archived`).
         """
@@ -1319,7 +1319,7 @@ class SessionSessionsMixin:
 
     def session_lifecycle_statuses(self, session_ids: List[str]) -> Dict[str, str]:
         """``{session_id: status}`` from each session's LAST message row (``'empty'`` when none); one
-        query, MAX(id) per session joined back — never scans transcripts."""
+        query, MAX(id) per session joined back Ã¢â‚¬â€ never scans transcripts."""
         ids = [sid for sid in (session_ids or []) if sid]
         if not ids:
             return {}
@@ -1450,7 +1450,7 @@ class SessionSessionsMixin:
 
     def declared_scope_identity(self, session_id: str) -> Tuple[bool, str]:
         """(is_fork_child, source) in ONE read (prompt_cache_scope needs both from the same row).
-        Missing row → (False, ""); DB errors propagate (fail closed).
+        Missing row Ã¢â€ â€™ (False, ""); DB errors propagate (fail closed).
 
         ``agent/prompt_cache_scope.py`` needs both to resolve a host-declared conversation scope, and both
         live on the same ``sessions`` row; asking for them separately read that row twice per resolution
@@ -1486,7 +1486,7 @@ class SessionSessionsMixin:
             if not conn.execute("SELECT 1 FROM sessions WHERE id = ? LIMIT 1", (session_id,)).fetchone():
                 return []
             # Use the borrowed read connection, never self._conn: handing the shared writer connection to a
-            # helper here executes on it without self._lock — the same unsynchronized-read class as
+            # helper here executes on it without self._lock Ã¢â‚¬â€ the same unsynchronized-read class as
             # #99349/#90734.
             delegate_ids = _collect_delegate_child_ids(conn, [session_id])
         return [session_id, *sorted(delegate_ids)]
