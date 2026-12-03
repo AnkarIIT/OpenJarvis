@@ -1,7 +1,7 @@
 """Process and descriptor authority for state.db structural maintenance.
 
 This module owns the proof that no foreign process still holds the active or
-an unlinked SQLite DB/WAL/SHM generation.  ``hermes_state`` supplies only the
+an unlinked SQLite DB/WAL/SHM generation.  ``jarvis_state`` supplies only the
 SQLite connection factory needed by the final lock probe.
 """
 
@@ -30,9 +30,9 @@ def read_only_db_uri(db_path) -> str:
 logger = logging.getLogger(__name__)
 
 _IS_WINDOWS = sys.platform == "win32"
-_HERMES_EXECUTABLES = frozenset({"hermes", "hermes-agent", "hermes-acp"})
-_HERMES_PYTHON_MODULES = frozenset({"acp_adapter", "jarvis_cli.main"})
-_HERMES_PYTHON_SCRIPTS = frozenset({"jarvis_cli/main.py", "run_agent.py"})
+_JARVIS_EXECUTABLES = frozenset({"jarvis", "jarvis-agent", "jarvis-acp"})
+_JARVIS_PYTHON_MODULES = frozenset({"acp_adapter", "jarvis_cli.main"})
+_JARVIS_PYTHON_SCRIPTS = frozenset({"jarvis_cli/main.py", "run_agent.py"})
 _PYTHON_SHORT_OPTIONS_WITH_OPERANDS = frozenset({"Q", "W", "X"})
 _PYTHON_LONG_OPTIONS_WITH_OPERANDS = frozenset(
     {"--check-hash-based-pycs", "--jit"}
@@ -116,12 +116,12 @@ def _python_execution_target(argv: Sequence[str]) -> Optional[Tuple[str, str]]:
     return None
 
 
-def _looks_like_hermes(argv: Sequence[str]) -> bool:
-    """Return whether argv identifies a supported Hermes execution target."""
+def _looks_like_jarvis(argv: Sequence[str]) -> bool:
+    """Return whether argv identifies a supported Jarvis execution target."""
     if not argv:
         return False
     program = os.path.basename(argv[0]).lower().removesuffix(".exe")
-    if program in _HERMES_EXECUTABLES:
+    if program in _JARVIS_EXECUTABLES:
         return True
     if not _looks_like_python_executable(program):
         return False
@@ -131,10 +131,10 @@ def _looks_like_hermes(argv: Sequence[str]) -> bool:
     kind, value = target
     normalized = value.lower().replace("\\", "/")
     if kind == "module":
-        return normalized in _HERMES_PYTHON_MODULES
+        return normalized in _JARVIS_PYTHON_MODULES
     return any(
         normalized == script or normalized.endswith(f"/{script}")
-        for script in _HERMES_PYTHON_SCRIPTS
+        for script in _JARVIS_PYTHON_SCRIPTS
     )
 
 
@@ -146,13 +146,13 @@ def canonical_sqlite_path(path: str) -> str:
 def _argv_scoped_to_other_home(argv: Sequence[str], db_path: Path) -> bool:
     """Return whether argv proves the process belongs to a DIFFERENT instance.
 
-    ``state.db`` lives at the HERMES_HOME root, so an absolute-path token
-    containing a ``/.hermes`` segment (or naming a ``state.db``/WAL/SHM under
-    some other parent) identifies that token's own Hermes home.  When at least
+    ``state.db`` lives at the JARVIS_HOME root, so an absolute-path token
+    containing a ``/.jarvis`` segment (or naming a ``state.db``/WAL/SHM under
+    some other parent) identifies that token's own Jarvis home.  When at least
     one such token exists AND no token references this instance's state.db,
     its sidecars, or its home directory, the process provably works on a
     different generation and must not be counted as an uninspectable holder
-    of ours (issue #92401: a second gateway under /home/demo/.hermes deferred
+    of ours (issue #92401: a second gateway under /home/demo/.jarvis deferred
     this instance's stale-FTS rebuild forever despite lsof proving zero open
     handles).  Ambiguous argv without absolute-path tokens returns False and
     keeps the fail-closed suspicion.
@@ -246,7 +246,7 @@ def foreign_state_db_holders(db_path: Path) -> List[Tuple[int, str]]:
                     argv = _read_proc_argv(pid)
                     if (
                         argv is not None
-                        and _looks_like_hermes(argv)
+                        and _looks_like_jarvis(argv)
                         and not _argv_scoped_to_other_home(argv, db_path)
                     ):
                         cmdline = " ".join(argv)
@@ -262,7 +262,7 @@ def foreign_state_db_holders(db_path: Path) -> List[Tuple[int, str]]:
                         argv = _read_proc_argv(pid)
                         if (
                             argv is not None
-                            and _looks_like_hermes(argv)
+                            and _looks_like_jarvis(argv)
                             and not _argv_scoped_to_other_home(argv, db_path)
                         ):
                             holders.append(
@@ -286,7 +286,7 @@ def foreign_state_db_holders(db_path: Path) -> List[Tuple[int, str]]:
                             argv = _read_proc_argv(pid)
                             if (
                                 argv is not None
-                                and _looks_like_hermes(argv)
+                                and _looks_like_jarvis(argv)
                                 and not _argv_scoped_to_other_home(argv, db_path)
                             ):
                                 holders.append(
