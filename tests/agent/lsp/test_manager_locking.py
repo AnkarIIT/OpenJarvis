@@ -7,6 +7,8 @@ import agent.lsp.manager as manager
 from agent.lsp.manager import LSPService
 from agent.lsp.servers import ServerDef
 
+import os
+
 
 def test_reused_multiroot_client_attaches_outside_state_lock(monkeypatch):
     """Awaitable multi-root attachment must never run while ``_state_lock`` is held.
@@ -86,13 +88,14 @@ def test_delta_baseline_is_capped_by_write_recency(monkeypatch):
 
     service._delta_baseline = _LockedDict()
     cap = manager._DELTA_BASELINE_CAP
+    abs_repo = os.path.abspath("/repo")
     for i in range(cap):
-        service.snapshot_baseline(f"/repo/f{i}.py")
+        service.snapshot_baseline(os.path.join(abs_repo, f"f{i}.py"))
     server_diags.append({"message": "rewritten"})
-    assert service._apply_delta("/repo/f0.py", [{"message": "rewritten"}], None) == [{"message": "rewritten"}]
+    assert service._apply_delta(os.path.join(abs_repo, "f0.py"), [{"message": "rewritten"}], None) == [{"message": "rewritten"}]
     server_diags.clear()
-    service.snapshot_baseline("/repo/new.py")
+    service.snapshot_baseline(os.path.join(abs_repo, "new.py"))
     assert len(service._delta_baseline) == cap
-    assert "/repo/f1.py" not in service._delta_baseline
-    assert service._delta_baseline["/repo/f0.py"] == [{"message": "rewritten"}]
-    assert "/repo/new.py" in service._delta_baseline
+    assert os.path.join(abs_repo, "f1.py") not in service._delta_baseline
+    assert service._delta_baseline[os.path.join(abs_repo, "f0.py")] == [{"message": "rewritten"}]
+    assert os.path.join(abs_repo, "new.py") in service._delta_baseline
