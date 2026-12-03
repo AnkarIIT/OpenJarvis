@@ -46,6 +46,9 @@ def test_install_npm_works_without_extras(tmp_path, monkeypatch):
 
     monkeypatch.setattr(install_mod.subprocess, "run", fake_run)
     monkeypatch.setattr(install_mod.shutil, "which", lambda c: "/usr/bin/npm" if c == "npm" else None)
+    # find_node_executable prefers the managed Node tree; force the mock npm so the
+    # cross-platform assertion (npm target, not a real managed/bin path) holds on Windows.
+    monkeypatch.setattr(install_mod, "find_node_executable", lambda c: "/usr/bin/npm" if c == "npm" else None)
 
     install_mod._install_npm("pyright", "pyright-langserver")
 
